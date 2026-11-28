@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+
 import {
   Video,
   VideoOff,
@@ -11,7 +12,11 @@ import {
   LoaderCircle,
 } from "lucide-react";
 
+import { io } from "socket.io-client";
 import api from "../services/api";
+import RemoteVideo from "../components/RemoteVideo";
+
+const SOCKET_URL = "http://localhost:5000";
 
 function MeetingRoom() {
   const { meetingId } = useParams();
@@ -19,6 +24,10 @@ function MeetingRoom() {
 
   const videoRef = useRef(null);
   const streamRef = useRef(null);
+  const socketRef = useRef(null);
+
+  // Store peer connections
+  const peersRef = useRef({});
 
   const [meeting, setMeeting] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -26,21 +35,22 @@ function MeetingRoom() {
 
   const [cameraOn, setCameraOn] = useState(false);
   const [micOn, setMicOn] = useState(false);
-  const [mediaError, setMediaError] = useState("");
 
-  const user = JSON.parse(localStorage.getItem("user") || "{}");
+  const [mediaError, setMediaError] = useState("");
+  const [remoteStreams, setRemoteStreams] = useState([]);
+
+  const user = JSON.parse(
+    localStorage.getItem("user") || "{}"
+  );
 
   const isHost =
-    meeting?.host?._id === user._id ||
-    meeting?.host === user._id;
+    meeting?.host?._id === user.id ||
+    meeting?.host === user.id;
 
-  // Fetch meeting details from backend
+  // Fetch meeting details
   useEffect(() => {
     const fetchMeeting = async () => {
       try {
-        setLoading(true);
-        setError("");
-
         const response = await api.get(
           `/meetings/${meetingId}`
         );
@@ -59,22 +69,225 @@ function MeetingRoom() {
     fetchMeeting();
   }, [meetingId]);
 
+  // Create peer connection
+  const createPeer = (remoteSocketId, initiator) => {
+    if (peersRef.current[remoteSocketId]) {
+      return peersRef.current[remoteSocketId];
+    }
+
+    const peer = new RTCPeerConnection({
+      iceServers: [
+        {
+          urls: "stun:stun.l.google.com:19302",
+        },
+      ],
+    });
+
+    peersRef.current[remoteSocketId] = peer;
+
+    // Add local audio and video
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((track) => {
+        peer.addTrack(track, streamRef.current);
+      });
+    }
+
+    // ICE candidates
+    peer.onicecandidate = (event) => {
+      if (event.candidate) {
+        socketRef.current?.emit("signal", {
+          to: remoteSocketId,
+          signal: {
+            type: "ice",
+            candidate: event.candidate,
+          },
+        });
+      }
+    };
+
+    // Remote media received
+    peer.ontrack = (event) => {
+      const stream = event.streams[0];
+
+      setRemoteStreams((previous) => {
+        const exists = previous.some(
+          (item) => item.socketId === remoteSocketId
+        );
+
+        if (exists) {
+          return previous.map((item) =>
+            item.socketId === remoteSocketId
+              ? { ...item, stream }
+              : item
+          );
+        }
+
+        return [
+          ...previous,
+          {
+            socketId: remoteSocketId,
+            stream,
+            name: "Participant",
+          },
+        ];
+      });
+    };
+
+    // Connection status
+    peer.onconnectionstatechange = () => {
+      if (
+        peer.connectionState === "failed" ||
+        peer.connectionState === "closed"
+      ) {
+        removePeer(remoteSocketId);
+      }
+    };
+
+    // New user creates offer
+    if (initiator) {
+      peer
+        .createOffer()
+        .then((offer) => peer.setLocalDescription(offer))
+        .then(() => {
+          socketRef.current?.emit("signal", {
+            to: remoteSocketId,
+            signal: {
+              type: "offer",
+              description: peer.localDescription,
+            },
+          });
+        })
+        .catch((error) => {
+          console.error("Offer error:", error);
+        });
+    }
+
+    return peer;
+  };
+
+  // Remove disconnected participant
+  const removePeer = (socketId) => {
+    const peer = peersRef.current[socketId];
+
+    if (peer) {
+      peer.close();
+      delete peersRef.current[socketId];
+    }
+
+    setRemoteStreams((previous) =>
+      previous.filter((item) => item.socketId !== socketId)
+    );
+  };
+
+  // Handle incoming WebRTC signals
+  const handleSignal = async ({ from, signal }) => {
+    try {
+      let peer = peersRef.current[from];
+
+      if (!peer) {
+        peer = createPeer(from, false);
+      }
+
+      if (signal.type === "offer") {
+        await peer.setRemoteDescription(
+          new RTCSessionDescription(signal.description)
+        );
+
+        const answer = await peer.createAnswer();
+
+        await peer.setLocalDescription(answer);
+
+        socketRef.current?.emit("signal", {
+          to: from,
+          signal: {
+            type: "answer",
+            description: peer.localDescription,
+          },
+        });
+      }
+
+      if (signal.type === "answer") {
+        if (peer.signalingState === "have-local-offer") {
+          await peer.setRemoteDescription(
+            new RTCSessionDescription(signal.description)
+          );
+        }
+      }
+
+      if (signal.type === "ice") {
+        if (peer.remoteDescription) {
+          await peer.addIceCandidate(
+            new RTCIceCandidate(signal.candidate)
+          );
+        }
+      }
+    } catch (error) {
+      console.error("Signal handling error:", error);
+    }
+  };
+
+  // Connect Socket.IO
+  const connectSocket = () => {
+    const token = localStorage.getItem("token");
+
+    if (!token) {
+      setError("Please login again.");
+      return;
+    }
+
+    const socket = io(SOCKET_URL, {
+      auth: {
+        token,
+      },
+    });
+
+    socketRef.current = socket;
+
+    socket.on("connect", () => {
+      console.log("Socket connected:", socket.id);
+
+      socket.emit("join-room", meetingId);
+    });
+
+    // Existing users
+    socket.on("existing-peers", (peers) => {
+      peers.forEach((peer) => {
+        createPeer(peer.socketId, true);
+      });
+    });
+
+    // A new user joined
+    socket.on("peer-joined", ({ socketId }) => {
+      createPeer(socketId, false);
+    });
+
+    // Signaling
+    socket.on("signal", handleSignal);
+
+    // Participant left
+    socket.on("peer-left", ({ socketId }) => {
+      removePeer(socketId);
+    });
+
+    socket.on("room-error", (message) => {
+      setError(message);
+    });
+
+    socket.on("connect_error", (error) => {
+      setError(error.message || "Socket connection failed");
+    });
+  };
+
   // Start camera and microphone
   const startMedia = async () => {
     try {
       setMediaError("");
 
-      if (!navigator.mediaDevices?.getUserMedia) {
-        setMediaError(
-          "Camera and microphone are not supported in this browser."
-        );
-        return;
-      }
-
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: true,
-        audio: true,
-      });
+      const stream =
+        await navigator.mediaDevices.getUserMedia({
+          video: true,
+          audio: true,
+        });
 
       streamRef.current = stream;
 
@@ -84,116 +297,124 @@ function MeetingRoom() {
 
       setCameraOn(true);
       setMicOn(true);
-    } catch (err) {
-      console.error("Media error:", err);
+
+      // Connect signaling after media is ready
+      connectSocket();
+    } catch (error) {
+      console.error(error);
 
       setMediaError(
-        "Camera or microphone permission denied. Please check browser permissions."
+        "Camera or microphone access denied. Please allow permissions."
       );
     }
   };
 
-  // Camera toggle
+  // Toggle camera
   const toggleCamera = () => {
-    if (!streamRef.current) return;
+    const tracks = streamRef.current?.getVideoTracks();
 
-    const tracks = streamRef.current.getVideoTracks();
+    if (!tracks?.length) return;
 
-    if (tracks.length === 0) return;
-
-    const nextState = !cameraOn;
+    const next = !cameraOn;
 
     tracks.forEach((track) => {
-      track.enabled = nextState;
+      track.enabled = next;
     });
 
-    setCameraOn(nextState);
+    setCameraOn(next);
   };
 
-  // Microphone toggle
+  // Toggle microphone
   const toggleMic = () => {
-    if (!streamRef.current) return;
+    const tracks = streamRef.current?.getAudioTracks();
 
-    const tracks = streamRef.current.getAudioTracks();
+    if (!tracks?.length) return;
 
-    if (tracks.length === 0) return;
-
-    const nextState = !micOn;
+    const next = !micOn;
 
     tracks.forEach((track) => {
-      track.enabled = nextState;
+      track.enabled = next;
     });
 
-    setMicOn(nextState);
+    setMicOn(next);
   };
 
-  // Stop local media
+  // Cleanup all connections
   const stopMedia = () => {
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach((track) => {
-        track.stop();
-      });
+    socketRef.current?.emit("leave-room");
+    socketRef.current?.disconnect();
 
-      streamRef.current = null;
-    }
+    socketRef.current = null;
+
+    Object.values(peersRef.current).forEach((peer) => {
+      peer.close();
+    });
+
+    peersRef.current = {};
+
+    streamRef.current?.getTracks().forEach((track) => {
+      track.stop();
+    });
+
+    streamRef.current = null;
 
     if (videoRef.current) {
       videoRef.current.srcObject = null;
     }
 
+    setRemoteStreams([]);
     setCameraOn(false);
     setMicOn(false);
   };
 
-  // End meeting
-  const handleEndMeeting = async () => {
-    if (!isHost) {
-      stopMedia();
-      navigate("/dashboard");
-      return;
-    }
-
+  // Leave or end meeting
+  const handleLeaveMeeting = async () => {
     try {
-      await api.patch(`/meetings/${meetingId}/end`);
-
-      stopMedia();
-      navigate("/dashboard");
-    } catch (err) {
-      setError(
-        err.response?.data?.message ||
-          "Unable to end meeting."
-      );
+      if (isHost) {
+        await api.patch(
+          `/meetings/${meetingId}/end`
+        );
+      }
+    } catch (error) {
+      console.error("End meeting error:", error);
     }
+
+    stopMedia();
+    navigate("/dashboard");
   };
 
-  // Cleanup when leaving the page
+  // Cleanup on unmount
   useEffect(() => {
     return () => {
-      if (streamRef.current) {
-        streamRef.current.getTracks().forEach((track) => {
-          track.stop();
-        });
-      }
+      socketRef.current?.disconnect();
+
+      Object.values(peersRef.current).forEach((peer) => {
+        peer.close();
+      });
+
+      streamRef.current?.getTracks().forEach((track) => {
+        track.stop();
+      });
     };
   }, []);
 
   if (loading) {
     return (
       <div className="meeting-state">
-        <LoaderCircle className="loading-icon" size={35} />
-        <h2>Loading Classroom...</h2>
+        <LoaderCircle size={35} />
+        <h2>Loading Meeting...</h2>
       </div>
     );
   }
 
-  if (error || !meeting) {
+  if (!meeting || error) {
     return (
       <div className="meeting-state">
         <h2>Meeting Unavailable</h2>
-        <p>{error || "Meeting not found."}</p>
+        <p>{error}</p>
 
         <button onClick={() => navigate("/dashboard")}>
-          Back to Dashboard
+          Dashboard
         </button>
       </div>
     );
@@ -224,10 +445,7 @@ function MeetingRoom() {
       <main className="meeting-main">
         <div className="meeting-heading">
           <h1>Online Classroom</h1>
-
-          <p>
-            Start your camera and microphone to preview your setup.
-          </p>
+          <p>Connect with participants in real-time.</p>
         </div>
 
         {mediaError && (
@@ -236,7 +454,14 @@ function MeetingRoom() {
           </div>
         )}
 
+        {error && (
+          <div className="meeting-error">
+            {error}
+          </div>
+        )}
+
         <div className="meeting-grid">
+          {/* Local Video */}
           <div className="video-card">
             {cameraOn ? (
               <video
@@ -253,7 +478,7 @@ function MeetingRoom() {
                 </div>
 
                 <h3>Your Camera Preview</h3>
-                <p>Camera is currently off</p>
+                <p>Camera is off</p>
               </div>
             )}
 
@@ -262,22 +487,29 @@ function MeetingRoom() {
             </span>
           </div>
 
-          <div className="video-card waiting-card">
-            <div className="avatar-circle teacher-avatar">
-              <Users size={42} />
+          {/* Remote Participants */}
+          {remoteStreams.map((participant) => (
+            <RemoteVideo
+              key={participant.socketId}
+              stream={participant.stream}
+              name={participant.name}
+            />
+          ))}
+
+          {/* Waiting placeholder */}
+          {remoteStreams.length === 0 && (
+            <div className="video-card waiting-card">
+              <div className="avatar-circle">
+                <Users size={42} />
+              </div>
+
+              <h2>Waiting for participants</h2>
+
+              <p>
+                Share your meeting code with other participants.
+              </p>
             </div>
-
-            <h2>Waiting for participants</h2>
-
-            <p>
-              Other users are not connected yet.
-            </p>
-
-            <div className="participant-count">
-              <Users size={17} />
-              {meeting.participants?.length || 0} participant(s)
-            </div>
-          </div>
+          )}
         </div>
 
         <div className="meeting-controls">
@@ -297,11 +529,7 @@ function MeetingRoom() {
                 }`}
                 onClick={toggleCamera}
               >
-                {cameraOn ? (
-                  <Video size={20} />
-                ) : (
-                  <VideoOff size={20} />
-                )}
+                {cameraOn ? <Video /> : <VideoOff />}
                 {cameraOn ? "Camera On" : "Camera Off"}
               </button>
 
@@ -311,11 +539,7 @@ function MeetingRoom() {
                 }`}
                 onClick={toggleMic}
               >
-                {micOn ? (
-                  <Mic size={20} />
-                ) : (
-                  <MicOff size={20} />
-                )}
+                {micOn ? <Mic /> : <MicOff />}
                 {micOn ? "Mic On" : "Mic Off"}
               </button>
             </>
@@ -323,7 +547,7 @@ function MeetingRoom() {
 
           <button
             className="control-button leave-button"
-            onClick={handleEndMeeting}
+            onClick={handleLeaveMeeting}
           >
             <PhoneOff size={20} />
             {isHost ? "End Meeting" : "Leave Meeting"}
@@ -338,8 +562,7 @@ function MeetingRoom() {
           </p>
 
           <p>
-            <strong>Meeting Code:</strong>{" "}
-            {meeting.meetingCode}
+            <strong>Meeting Code:</strong> {meeting.meetingCode}
           </p>
 
           <p>
@@ -347,8 +570,8 @@ function MeetingRoom() {
           </p>
 
           <p>
-            <strong>Participants:</strong>{" "}
-            {meeting.participants?.length || 0}
+            <strong>Connected Participants:</strong>{" "}
+            {remoteStreams.length + 1}
           </p>
         </div>
       </main>

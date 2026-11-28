@@ -869,9 +869,52 @@ footer {
   object-fit: cover;
 }
 
-.video-placeholder,
-.waiting-card {
+.video-placeholder {
   text-align: center;
+}
+
+.waiting-card {
+  width: 100%;
+  height: 100%;
+  min-height: 380px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 30px;
+  gap: 12px;
+}
+
+.waiting-card .avatar-circle {
+  width: 90px;
+  height: 90px;
+  margin: 0 auto 10px;
+  flex-shrink: 0;
+}
+
+.waiting-card h2 {
+  margin: 8px 0;
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.waiting-card p {
+  margin: 0;
+  color: #cbd5e1;
+  font-size: 16px;
+  line-height: 1.6;
+  max-width: 300px;
+}
+
+.participant-count {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  margin-top: 18px;
+  color: #cbd5e1;
+  font-size: 14px;
 }
 
 .avatar-circle {
@@ -1042,5 +1085,96 @@ footer {
 
   .control-button {
     padding: 12px 15px;
+  }
+}
+
+/* FIX: Balanced meeting preview cards */
+
+.meeting-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 25px;
+  align-items: stretch;
+}
+
+.video-card {
+  min-height: 380px;
+  height: 380px;
+  background: #273449;
+  border-radius: 20px;
+  overflow: hidden;
+  position: relative;
+}
+
+.waiting-card {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.waiting-card .avatar-circle {
+  margin-bottom: 12px;
+}
+
+.video-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Responsive layout */
+@media (max-width: 800px) {
+  .meeting-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .video-card {
+    height: 350px;
+    min-height: 350px;
+  }
+}
+
+/* WebRTC Remote Videos */
+
+.remote-video-card {
+  background: #273449;
+  position: relative;
+  overflow: hidden;
+}
+
+.remote-video {
+  width: 100%;
+  height: 100%;
+  min-height: 380px;
+  object-fit: cover;
+  background: #111827;
+}
+
+.remote-video-card .video-name {
+  z-index: 2;
+}
+
+.meeting-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+@media (max-width: 800px) {
+  .meeting-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .video-card {
+    min-height: 280px;
+  }
+
+  .remote-video {
+    min-height: 280px;
   }
 }
