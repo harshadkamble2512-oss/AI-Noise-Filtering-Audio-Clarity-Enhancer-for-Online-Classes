@@ -1,43 +1,258 @@
+
 require("dotenv").config();
 
 const express = require("express");
+const http = require("http");
 const cors = require("cors");
+const { Server } = require("socket.io");
+const jwt = require("jsonwebtoken");
 
 const connectDB = require("./config/db");
 const authRoutes = require("./routes/authRoutes");
 const meetingRoutes = require("./routes/meetingRoutes");
+const Meeting = require("./models/Meeting");
 
 const app = express();
+const server = http.createServer(app);
+
+// ===============================
+// Middleware
+// ===============================
 
 app.use(
   cors({
     origin: "http://localhost:5173",
+    credentials: true,
   })
 );
 
 app.use(express.json({ limit: "10kb" }));
 
+// ===============================
+// API Routes
+// ===============================
+
 app.get("/", (req, res) => {
   res.json({
+    success: true,
     message: "AI Classroom API is running",
   });
 });
 
 app.use("/api/auth", authRoutes);
 app.use("/api/meetings", meetingRoutes);
+
+// ===============================
+// Socket.IO Setup
+// ===============================
+
+const io = new Server(server, {
+  cors: {
+    origin: "http://localhost:5173",
+    methods: ["GET", "POST"],
+    credentials: true,
+  },
+});
+
+// ===============================
+// Socket Authentication
+// ===============================
+
+io.use((socket, next) => {
+  try {
+    const token = socket.handshake.auth?.token;
+
+    if (!token) {
+      return next(new Error("Authentication required"));
+    }
+
+    const decoded = jwt.verify(
+      token,
+      process.env.JWT_SECRET
+    );
+
+    socket.user = {
+      id: decoded.id || decoded.userId,
+      role: decoded.role,
+    };
+
+    if (!socket.user.id) {
+      return next(new Error("Invalid token payload"));
+    }
+
+    next();
+  } catch (error) {
+    next(new Error("Invalid authentication token"));
+  }
+});
+
+// ===============================
+// Socket Connections
+// ===============================
+
+io.on("connection", (socket) => {
+  console.log("User connected:", socket.user.id);
+
+  // =============================
+  // Join Meeting Room
+  // =============================
+
+  socket.on("join-room", async (meetingCode) => {
+    try {
+      const code = String(meetingCode)
+        .trim()
+        .toUpperCase();
+
+      const meeting = await Meeting.findOne({
+        meetingCode: code,
+        status: "active",
+      });
+
+      if (!meeting) {
+        socket.emit(
+          "room-error",
+          "Meeting not found or ended"
+        );
+        return;
+      }
+
+      // Check participant authorization
+      const isParticipant = meeting.participants.some(
+        (id) => id.toString() === socket.user.id
+      );
+
+      if (!isParticipant) {
+        socket.emit(
+          "room-error",
+          "Please join the meeting using the meeting code first."
+        );
+        return;
+      }
+
+      // Join Socket.IO room
+      socket.join(code);
+      socket.data.meetingCode = code;
+
+      // Get existing users in the room
+      const roomSockets = await io.in(code).fetchSockets();
+
+      const existingPeers = roomSockets
+        .filter((peerSocket) => peerSocket.id !== socket.id)
+        .map((peerSocket) => ({
+          socketId: peerSocket.id,
+          userId: peerSocket.user.id,
+        }));
+
+      // Send existing participants to new user
+      socket.emit("existing-peers", existingPeers);
+
+      // Notify other participants
+      socket.to(code).emit("peer-joined", {
+        socketId: socket.id,
+        userId: socket.user.id,
+      });
+
+      console.log(
+        `${socket.user.id} joined meeting ${code}`
+      );
+    } catch (error) {
+      console.error("Join room error:", error);
+
+      socket.emit("room-error", "Unable to join room");
+    }
+  });
+
+  // =============================
+  // WebRTC Signaling
+  // =============================
+
+  socket.on("signal", ({ to, signal } = {}) => {
+    if (!to || !signal) return;
+
+    const meetingCode = socket.data.meetingCode;
+
+    if (!meetingCode) return;
+
+    // Find target socket
+    const targetSocket = io.sockets.sockets.get(to);
+
+    if (!targetSocket) return;
+
+    // Verify target is in the same room
+    if (!targetSocket.rooms.has(meetingCode)) return;
+
+    // Forward signal
+    io.to(to).emit("signal", {
+      from: socket.id,
+      signal,
+    });
+  });
+
+  // =============================
+  // Leave Meeting Room
+  // =============================
+
+  socket.on("leave-room", () => {
+    const meetingCode = socket.data.meetingCode;
+
+    if (!meetingCode) return;
+
+    socket.to(meetingCode).emit("peer-left", {
+      socketId: socket.id,
+    });
+
+    socket.leave(meetingCode);
+
+    socket.data.meetingCode = null;
+
+    console.log(
+      `${socket.user.id} left meeting ${meetingCode}`
+    );
+  });
+
+  // =============================
+  // Disconnect
+  // =============================
+
+  socket.on("disconnect", () => {
+    const meetingCode = socket.data.meetingCode;
+
+    if (meetingCode) {
+      socket.to(meetingCode).emit("peer-left", {
+        socketId: socket.id,
+      });
+    }
+
+    console.log("User disconnected:", socket.user.id);
+  });
+});
+
+// ===============================
+// Start Server
+// ===============================
+
 const PORT = process.env.PORT || 5000;
 
 async function startServer() {
-  if (!process.env.MONGODB_URL || !process.env.JWT_SECRET) {
-    console.error("MONGODB_URL and JWT_SECRET are required");
+  try {
+    if (!process.env.MONGODB_URL || !process.env.JWT_SECRET) {
+      console.error(
+        "MONGODB_URL and JWT_SECRET are required"
+      );
+
+      process.exit(1);
+    }
+
+    await connectDB();
+
+    server.listen(PORT, () => {
+      console.log(`Server running on port ${PORT}`);
+      console.log("Socket.IO server is ready");
+    });
+  } catch (error) {
+    console.error("Server startup failed:", error);
     process.exit(1);
   }
-
-  await connectDB();
-
-  app.listen(PORT, () => {
-    console.log(`Server running on port ${PORT}`);
-  });
 }
 
 startServer();
