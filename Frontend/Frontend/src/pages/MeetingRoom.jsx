@@ -10,11 +10,13 @@ import {
   LayoutDashboard,
   Users,
   LoaderCircle,
+  Sparkles,
 } from "lucide-react";
 
 import { io } from "socket.io-client";
 import api from "../services/api";
 import RemoteVideo from "../components/RemoteVideo";
+import { createLiveNoiseFilter } from "../hooks/useLiveNoiseFilter";
 
 const SOCKET_URL = "http://localhost:5000";
 
@@ -22,12 +24,23 @@ function MeetingRoom() {
   const { meetingId } = useParams();
   const navigate = useNavigate();
 
+  // Local preview <video>. This element is ALWAYS rendered (never unmounted).
   const videoRef = useRef(null);
-  const streamRef = useRef(null);
-  const socketRef = useRef(null);
 
-  // Store peer connections
+  // Original camera and microphone
+  const cameraStreamRef = useRef(null);
+
+  // Stream sent to WebRTC participants
+  const streamRef = useRef(null);
+
+  // AI audio processor
+  const noiseFilterRef = useRef(null);
+
+  const socketRef = useRef(null);
   const peersRef = useRef({});
+
+  // ICE candidates that arrive before the remote description is set
+  const pendingCandidatesRef = useRef({});
 
   const [meeting, setMeeting] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -35,31 +48,30 @@ function MeetingRoom() {
 
   const [cameraOn, setCameraOn] = useState(false);
   const [micOn, setMicOn] = useState(false);
+  const [mediaStarted, setMediaStarted] = useState(false);
+
+  const [aiFilterOn, setAiFilterOn] = useState(false);
+  const [aiAvailable, setAiAvailable] = useState(false);
 
   const [mediaError, setMediaError] = useState("");
   const [remoteStreams, setRemoteStreams] = useState([]);
 
-  const user = JSON.parse(
-    localStorage.getItem("user") || "{}"
-  );
+  const user = JSON.parse(localStorage.getItem("user") || "{}");
 
   const isHost =
-    meeting?.host?._id === user.id ||
-    meeting?.host === user.id;
+    meeting?.host?._id === user.id || meeting?.host === user.id;
 
+  // ---------------------------------------------------------------
   // Fetch meeting details
+  // ---------------------------------------------------------------
   useEffect(() => {
     const fetchMeeting = async () => {
       try {
-        const response = await api.get(
-          `/meetings/${meetingId}`
-        );
-
+        const response = await api.get(`/meetings/${meetingId}`);
         setMeeting(response.data.meeting);
       } catch (err) {
         setError(
-          err.response?.data?.message ||
-            "Unable to load meeting."
+          err.response?.data?.message || "Unable to load meeting."
         );
       } finally {
         setLoading(false);
@@ -69,43 +81,82 @@ function MeetingRoom() {
     fetchMeeting();
   }, [meetingId]);
 
-  // Create peer connection
-  const createPeer = (remoteSocketId, initiator) => {
+  // ---------------------------------------------------------------
+  // Attach local camera preview (the ONLY place srcObject is set)
+  //
+  // Runs after loading finishes (so the <video> exists in the DOM)
+  // and after media has started.
+  // ---------------------------------------------------------------
+  useEffect(() => {
+  const video = videoRef.current;
+  const stream = cameraStreamRef.current;
+
+  if (!mediaStarted || !video || !stream) return;
+
+  const videoTracks = stream.getVideoTracks();
+
+  if (videoTracks.length === 0) {
+    video.srcObject = null;
+    setCameraOn(false);
+    return;
+  }
+
+  if (video.srcObject !== stream) {
+    video.srcObject = stream;
+  }
+
+  video.play().catch((err) => {
+    if (err.name !== "AbortError") {
+      console.error("Camera preview error:", err);
+    }
+  });
+}, [mediaStarted, loading]);
+
+  // ---------------------------------------------------------------
+  // WebRTC
+  // ---------------------------------------------------------------
+  const removePeer = (socketId) => {
+    const peer = peersRef.current[socketId];
+
+    if (peer) {
+      peer.close();
+      delete peersRef.current[socketId];
+    }
+
+    delete pendingCandidatesRef.current[socketId];
+
+    setRemoteStreams((previous) =>
+      previous.filter((item) => item.socketId !== socketId)
+    );
+  };
+
+  const createPeer = (remoteSocketId, initiator, remoteName) => {
     if (peersRef.current[remoteSocketId]) {
       return peersRef.current[remoteSocketId];
     }
 
     const peer = new RTCPeerConnection({
-      iceServers: [
-        {
-          urls: "stun:stun.l.google.com:19302",
-        },
-      ],
+      iceServers: [{ urls: "stun:stun.l.google.com:19302" }],
     });
 
     peersRef.current[remoteSocketId] = peer;
 
-    // Add local audio and video
+    // Send camera video + (AI-filtered) audio
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((track) => {
         peer.addTrack(track, streamRef.current);
       });
     }
 
-    // ICE candidates
     peer.onicecandidate = (event) => {
       if (event.candidate) {
         socketRef.current?.emit("signal", {
           to: remoteSocketId,
-          signal: {
-            type: "ice",
-            candidate: event.candidate,
-          },
+          signal: { type: "ice", candidate: event.candidate },
         });
       }
     };
 
-    // Remote media received
     peer.ontrack = (event) => {
       const stream = event.streams[0];
 
@@ -123,17 +174,16 @@ function MeetingRoom() {
         }
 
         return [
-          ...previous,
-          {
-            socketId: remoteSocketId,
-            stream,
-            name: "Participant",
-          },
-        ];
+  ...previous,
+  {
+    socketId: remoteSocketId,
+    stream,
+    name: remoteName || "Participant",
+  },
+];
       });
     };
 
-    // Connection status
     peer.onconnectionstatechange = () => {
       if (
         peer.connectionState === "failed" ||
@@ -143,7 +193,6 @@ function MeetingRoom() {
       }
     };
 
-    // New user creates offer
     if (initiator) {
       peer
         .createOffer()
@@ -157,29 +206,25 @@ function MeetingRoom() {
             },
           });
         })
-        .catch((error) => {
-          console.error("Offer error:", error);
-        });
+        .catch((err) => console.error("Offer error:", err));
     }
 
     return peer;
   };
 
-  // Remove disconnected participant
-  const removePeer = (socketId) => {
-    const peer = peersRef.current[socketId];
+  const flushPendingCandidates = async (socketId, peer) => {
+    const queued = pendingCandidatesRef.current[socketId] || [];
+    pendingCandidatesRef.current[socketId] = [];
 
-    if (peer) {
-      peer.close();
-      delete peersRef.current[socketId];
+    for (const candidate of queued) {
+      try {
+        await peer.addIceCandidate(new RTCIceCandidate(candidate));
+      } catch (err) {
+        console.error("Queued ICE error:", err);
+      }
     }
-
-    setRemoteStreams((previous) =>
-      previous.filter((item) => item.socketId !== socketId)
-    );
   };
 
-  // Handle incoming WebRTC signals
   const handleSignal = async ({ from, signal }) => {
     try {
       let peer = peersRef.current[from];
@@ -193,8 +238,9 @@ function MeetingRoom() {
           new RTCSessionDescription(signal.description)
         );
 
-        const answer = await peer.createAnswer();
+        await flushPendingCandidates(from, peer);
 
+        const answer = await peer.createAnswer();
         await peer.setLocalDescription(answer);
 
         socketRef.current?.emit("signal", {
@@ -211,6 +257,8 @@ function MeetingRoom() {
           await peer.setRemoteDescription(
             new RTCSessionDescription(signal.description)
           );
+
+          await flushPendingCandidates(from, peer);
         }
       }
 
@@ -219,14 +267,21 @@ function MeetingRoom() {
           await peer.addIceCandidate(
             new RTCIceCandidate(signal.candidate)
           );
+        } else {
+          if (!pendingCandidatesRef.current[from]) {
+            pendingCandidatesRef.current[from] = [];
+          }
+          pendingCandidatesRef.current[from].push(signal.candidate);
         }
       }
-    } catch (error) {
-      console.error("Signal handling error:", error);
+    } catch (err) {
+      console.error("Signal handling error:", err);
     }
   };
 
-  // Connect Socket.IO
+  // ---------------------------------------------------------------
+  // Socket.IO
+  // ---------------------------------------------------------------
   const connectSocket = () => {
     const token = localStorage.getItem("token");
 
@@ -235,36 +290,32 @@ function MeetingRoom() {
       return;
     }
 
-    const socket = io(SOCKET_URL, {
-      auth: {
-        token,
-      },
-    });
+    // Avoid duplicate connections
+    if (socketRef.current) {
+      socketRef.current.disconnect();
+    }
+
+    const socket = io(SOCKET_URL, { auth: { token } });
 
     socketRef.current = socket;
 
     socket.on("connect", () => {
       console.log("Socket connected:", socket.id);
-
       socket.emit("join-room", meetingId);
     });
 
-    // Existing users
     socket.on("existing-peers", (peers) => {
-      peers.forEach((peer) => {
-        createPeer(peer.socketId, true);
-      });
-    });
+  peers.forEach((peer) => {
+    createPeer(peer.socketId, true, peer.name);
+  });
+});
 
-    // A new user joined
-    socket.on("peer-joined", ({ socketId }) => {
-      createPeer(socketId, false);
-    });
+socket.on("peer-joined", ({ socketId, name }) => {
+  createPeer(socketId, false, name);
+});
 
-    // Signaling
     socket.on("signal", handleSignal);
 
-    // Participant left
     socket.on("peer-left", ({ socketId }) => {
       removePeer(socketId);
     });
@@ -273,35 +324,110 @@ function MeetingRoom() {
       setError(message);
     });
 
-    socket.on("connect_error", (error) => {
-      setError(error.message || "Socket connection failed");
+    socket.on("connect_error", (err) => {
+      setError(err.message || "Socket connection failed");
     });
   };
 
-  // Start camera and microphone
+  // ---------------------------------------------------------------
+  // Media
+  // ---------------------------------------------------------------
   const startMedia = async () => {
     try {
       setMediaError("");
 
-      const stream =
-        await navigator.mediaDevices.getUserMedia({
-          video: true,
-          audio: true,
-        });
+     if (!navigator.mediaDevices?.getUserMedia) {
+  throw new Error(
+    "Camera and microphone are not supported by this browser."
+  );
+}
 
-      streamRef.current = stream;
+let cameraStream = new MediaStream();
 
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
+try {
+  const audioStream = await navigator.mediaDevices.getUserMedia({
+    audio: true,
+  });
+
+  cameraStream.addTrack(audioStream.getAudioTracks()[0]);
+
+} catch (audioError) {
+  throw new Error("Microphone access denied.");
+}
+
+try {
+  const videoStream = await navigator.mediaDevices.getUserMedia({
+    video: {
+      width: { ideal: 640 },
+      height: { ideal: 480 },
+    },
+  });
+
+  cameraStream.addTrack(videoStream.getVideoTracks()[0]);
+
+} catch (videoError) {
+  console.warn("Camera unavailable. Continuing with microphone only.");
+  setCameraOn(false);
+  setMediaError("Camera unavailable. Microphone is working.");
+}
+
+      cameraStreamRef.current = cameraStream;
+
+      const originalAudioTrack = cameraStream.getAudioTracks()[0];
+
+      if (!originalAudioTrack) {
+        throw new Error("Microphone track not found.");
       }
 
-      setCameraOn(true);
-      setMicOn(true);
+      let outgoingAudioTrack = originalAudioTrack;
 
-      // Connect signaling after media is ready
-      connectSocket();
-    } catch (error) {
-      console.error(error);
+      // Try to connect the AI noise filter
+      try {
+        const audioInputStream = new MediaStream([originalAudioTrack]);
+        const filter = await createLiveNoiseFilter(audioInputStream);
+
+        noiseFilterRef.current = filter;
+        outgoingAudioTrack = filter.track;
+
+        setAiAvailable(true);
+        setAiFilterOn(true);
+      } catch (aiError) {
+        console.error("AI filter connection failed:", aiError);
+
+        noiseFilterRef.current = null;
+        setAiAvailable(false);
+        setAiFilterOn(false);
+
+        setMediaError(
+          "Live AI filter unavailable. Using original microphone."
+        );
+      }
+// Outgoing WebRTC stream
+streamRef.current = new MediaStream([
+  ...cameraStream.getTracks().filter(
+    (track) => track.kind === "video"
+  ),
+  outgoingAudioTrack,
+]);
+
+// Update media states
+const hasVideo = cameraStream.getVideoTracks().length > 0;
+
+setCameraOn(hasVideo);
+setMicOn(true);
+setMediaStarted(true);
+
+// Connect meeting signaling after media is ready
+connectSocket();
+
+    } catch (err) {
+      console.error("Media error:", err);
+
+      cameraStreamRef.current?.getTracks().forEach((track) => {
+        track.stop();
+      });
+
+      cameraStreamRef.current = null;
 
       setMediaError(
         "Camera or microphone access denied. Please allow permissions."
@@ -309,24 +435,27 @@ function MeetingRoom() {
     }
   };
 
-  // Toggle camera
   const toggleCamera = () => {
-    const tracks = streamRef.current?.getVideoTracks();
+  const tracks = cameraStreamRef.current?.getVideoTracks();
 
-    if (!tracks?.length) return;
+  if (!tracks?.length) {
+    setCameraOn(false);
+    setMediaError("Camera is unavailable. Microphone is still working.");
+    return;
+  }
 
-    const next = !cameraOn;
+  const next = !cameraOn;
 
-    tracks.forEach((track) => {
-      track.enabled = next;
-    });
+  tracks.forEach((track) => {
+    track.enabled = next;
+  });
 
-    setCameraOn(next);
-  };
+  setCameraOn(next);
+  setMediaError("");
+};
 
-  // Toggle microphone
   const toggleMic = () => {
-    const tracks = streamRef.current?.getAudioTracks();
+    const tracks = cameraStreamRef.current?.getAudioTracks();
 
     if (!tracks?.length) return;
 
@@ -339,23 +468,43 @@ function MeetingRoom() {
     setMicOn(next);
   };
 
-  // Cleanup all connections
-  const stopMedia = () => {
+  const toggleAiFilter = () => {
+    if (!noiseFilterRef.current) {
+      setMediaError("AI noise filter is not connected.");
+      return;
+    }
+
+    const next = !aiFilterOn;
+
+    noiseFilterRef.current.setEnabled(next);
+
+    setAiFilterOn(next);
+    setMediaError("");
+  };
+
+  const stopMedia = async () => {
     socketRef.current?.emit("leave-room");
     socketRef.current?.disconnect();
-
     socketRef.current = null;
 
-    Object.values(peersRef.current).forEach((peer) => {
-      peer.close();
-    });
-
+    Object.values(peersRef.current).forEach((peer) => peer.close());
     peersRef.current = {};
+    pendingCandidatesRef.current = {};
 
-    streamRef.current?.getTracks().forEach((track) => {
-      track.stop();
-    });
+    if (noiseFilterRef.current) {
+      try {
+        await noiseFilterRef.current.close();
+      } catch (err) {
+        console.error("AI cleanup error:", err);
+      }
 
+      noiseFilterRef.current = null;
+    }
+
+    cameraStreamRef.current?.getTracks().forEach((track) => track.stop());
+    cameraStreamRef.current = null;
+
+    streamRef.current?.getTracks().forEach((track) => track.stop());
     streamRef.current = null;
 
     if (videoRef.current) {
@@ -365,21 +514,21 @@ function MeetingRoom() {
     setRemoteStreams([]);
     setCameraOn(false);
     setMicOn(false);
+    setMediaStarted(false);
+    setAiAvailable(false);
+    setAiFilterOn(false);
   };
 
-  // Leave or end meeting
   const handleLeaveMeeting = async () => {
     try {
       if (isHost) {
-        await api.patch(
-          `/meetings/${meetingId}/end`
-        );
+        await api.patch(`/meetings/${meetingId}/end`);
       }
-    } catch (error) {
-      console.error("End meeting error:", error);
+    } catch (err) {
+      console.error("End meeting error:", err);
     }
 
-    stopMedia();
+    await stopMedia();
     navigate("/dashboard");
   };
 
@@ -388,16 +537,20 @@ function MeetingRoom() {
     return () => {
       socketRef.current?.disconnect();
 
-      Object.values(peersRef.current).forEach((peer) => {
-        peer.close();
-      });
+      Object.values(peersRef.current).forEach((peer) => peer.close());
 
-      streamRef.current?.getTracks().forEach((track) => {
-        track.stop();
-      });
+      if (noiseFilterRef.current) {
+        noiseFilterRef.current.close().catch(console.error);
+      }
+
+      cameraStreamRef.current?.getTracks().forEach((track) => track.stop());
+      streamRef.current?.getTracks().forEach((track) => track.stop());
     };
   }, []);
 
+  // ---------------------------------------------------------------
+  // Render
+  // ---------------------------------------------------------------
   if (loading) {
     return (
       <div className="meeting-state">
@@ -407,15 +560,13 @@ function MeetingRoom() {
     );
   }
 
-  if (!meeting || error) {
+  if (!meeting) {
     return (
       <div className="meeting-state">
         <h2>Meeting Unavailable</h2>
         <p>{error}</p>
 
-        <button onClick={() => navigate("/dashboard")}>
-          Dashboard
-        </button>
+        <button onClick={() => navigate("/dashboard")}>Dashboard</button>
       </div>
     );
   }
@@ -448,30 +599,27 @@ function MeetingRoom() {
           <p>Connect with participants in real-time.</p>
         </div>
 
-        {mediaError && (
-          <div className="meeting-error">
-            {mediaError}
-          </div>
-        )}
-
-        {error && (
-          <div className="meeting-error">
-            {error}
-          </div>
-        )}
+        {error && <div className="meeting-error">{error}</div>}
 
         <div className="meeting-grid">
-          {/* Local Video */}
+          {/* Local Video: <video> is always mounted, only hidden when off */}
           <div className="video-card">
-            {cameraOn ? (
-              <video
-                ref={videoRef}
-                autoPlay
-                muted
-                playsInline
-                className="local-video"
-              />
-            ) : (
+            <video
+              ref={videoRef}
+              autoPlay
+              muted
+              playsInline
+              className="local-video"
+              style={{
+                display: cameraOn ? "block" : "none",
+                width: "100%",
+                height: "100%",
+                objectFit: "cover",
+                transform: "scaleX(-1)",
+              }}
+            />
+
+            {!cameraOn && (
               <div className="video-placeholder">
                 <div className="avatar-circle">
                   <Users size={42} />
@@ -482,9 +630,7 @@ function MeetingRoom() {
               </div>
             )}
 
-            <span className="video-name">
-              {user.name || "You"}
-            </span>
+            <span className="video-name">{user.name || "You"}</span>
           </div>
 
           {/* Remote Participants */}
@@ -505,15 +651,14 @@ function MeetingRoom() {
 
               <h2>Waiting for participants</h2>
 
-              <p>
-                Share your meeting code with other participants.
-              </p>
+              <p>Share your meeting code with other participants.</p>
             </div>
           )}
         </div>
 
+        {/* Meeting Controls */}
         <div className="meeting-controls">
-          {!streamRef.current ? (
+          {!mediaStarted ? (
             <button
               className="control-button start-button"
               onClick={startMedia}
@@ -542,6 +687,22 @@ function MeetingRoom() {
                 {micOn ? <Mic /> : <MicOff />}
                 {micOn ? "Mic On" : "Mic Off"}
               </button>
+
+              <button
+                className={`control-button ${
+                  aiFilterOn ? "active-control" : "off-control"
+                }`}
+                onClick={toggleAiFilter}
+                disabled={!aiAvailable}
+                title={
+                  aiAvailable
+                    ? "Toggle AI Noise Filter"
+                    : "AI filter unavailable"
+                }
+              >
+                <Sparkles size={20} />
+                {aiFilterOn ? "AI Filter ON" : "AI Filter OFF"}
+              </button>
             </>
           )}
 
@@ -553,6 +714,31 @@ function MeetingRoom() {
             {isHost ? "End Meeting" : "Leave Meeting"}
           </button>
         </div>
+
+        {/* AI Filter Status */}
+        {mediaStarted && (
+          <div className="meeting-information">
+            <h3>
+              <Sparkles size={18} /> AI Noise Filtering
+            </h3>
+
+            <p>
+              <strong>Status:</strong>{" "}
+              {aiAvailable
+                ? aiFilterOn
+                  ? "AI Noise Filter Active"
+                  : "Original microphone audio"
+                : "AI Filter Unavailable"}
+            </p>
+
+            <p>
+              <strong>Audio:</strong>{" "}
+              {aiAvailable
+                ? "Microphone connected to AI processing"
+                : "Using original microphone"}
+            </p>
+          </div>
+        )}
 
         <div className="meeting-information">
           <h3>Meeting Information</h3>
