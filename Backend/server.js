@@ -11,6 +11,7 @@ const connectDB = require("./config/db");
 const authRoutes = require("./routes/authRoutes");
 const meetingRoutes = require("./routes/meetingRoutes");
 const Meeting = require("./models/Meeting");
+const User = require("./models/User");
 
 const app = express();
 const server = http.createServer(app);
@@ -58,7 +59,7 @@ const io = new Server(server, {
 // Socket Authentication
 // ===============================
 
-io.use((socket, next) => {
+io.use(async (socket, next) => {
   try {
     const token = socket.handshake.auth?.token;
 
@@ -71,10 +72,19 @@ io.use((socket, next) => {
       process.env.JWT_SECRET
     );
 
-    socket.user = {
-      id: decoded.id || decoded.userId,
-      role: decoded.role,
-    };
+    const user = await User.findById(
+  decoded.id || decoded.userId
+).select("name role");
+
+if (!user) {
+  return next(new Error("User not found"));
+}
+
+socket.user = {
+  id: user._id.toString(),
+  name: user.name,
+  role: user.role,
+};
 
     if (!socket.user.id) {
       return next(new Error("Invalid token payload"));
@@ -82,8 +92,10 @@ io.use((socket, next) => {
 
     next();
   } catch (error) {
-    next(new Error("Invalid authentication token"));
-  }
+  console.error("Socket Authentication Error:", error);
+
+  next(new Error("Invalid authentication token"));
+}
 });
 
 // ===============================
@@ -139,18 +151,20 @@ io.on("connection", (socket) => {
       const existingPeers = roomSockets
         .filter((peerSocket) => peerSocket.id !== socket.id)
         .map((peerSocket) => ({
-          socketId: peerSocket.id,
-          userId: peerSocket.user.id,
-        }));
+  socketId: peerSocket.id,
+  userId: peerSocket.user.id,
+  name: peerSocket.user.name,
+}));
 
       // Send existing participants to new user
       socket.emit("existing-peers", existingPeers);
 
       // Notify other participants
       socket.to(code).emit("peer-joined", {
-        socketId: socket.id,
-        userId: socket.user.id,
-      });
+  socketId: socket.id,
+  userId: socket.user.id,
+  name: socket.user.name,
+});
 
       console.log(
         `${socket.user.id} joined meeting ${code}`
@@ -161,6 +175,30 @@ io.on("connection", (socket) => {
       socket.emit("room-error", "Unable to join room");
     }
   });
+
+  // =============================
+// Live Meeting Chat
+// =============================
+
+socket.on("send-message", (messageData) => {
+  const meetingCode = socket.data.meetingCode;
+
+  if (!meetingCode) return;
+
+  const message = String(messageData?.message || "").trim();
+
+  if (!message) return;
+
+  const chatMessage = {
+    id: `${socket.id}-${Date.now()}`,
+    userId: socket.user.id,
+    name: socket.user.name,
+    message,
+    time: new Date().toISOString(),
+  };
+
+  io.to(meetingCode).emit("receive-message", chatMessage);
+});
 
   // =============================
   // WebRTC Signaling
@@ -186,6 +224,49 @@ io.on("connection", (socket) => {
       from: socket.id,
       signal,
     });
+  });
+
+    // =============================
+  // End Meeting (Host Only)
+  // =============================
+
+  socket.on("end-meeting", async (meetingCode) => {
+    console.log("END-MEETING EVENT RECEIVED:", meetingCode);
+    try {
+      const code = String(meetingCode)
+        .trim()
+        .toUpperCase();
+
+      const meeting = await Meeting.findOne({
+        meetingCode: code,
+        host: socket.user.id,
+        status: "active",
+      });
+
+      if (!meeting) {
+        socket.emit(
+          "room-error",
+          "Only the host can end this meeting."
+        );
+        return;
+      }
+
+      meeting.status = "ended";
+      console.log("HOST ENDED MEETING:", code);
+      await meeting.save();
+
+      // Notify every participant, including the host
+      socket.to(code).emit("meeting-ended");
+
+      console.log(`Meeting ${code} ended by host.`);
+    } catch (error) {
+      console.error("End meeting error:", error);
+
+      socket.emit(
+        "room-error",
+        "Unable to end meeting."
+      );
+    }
   });
 
   // =============================
