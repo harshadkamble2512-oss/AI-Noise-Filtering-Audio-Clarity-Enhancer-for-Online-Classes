@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 
-function RemoteVideo({ stream, name }) {
+function RemoteVideo({ stream, name, isHost }) {
   const videoRef = useRef(null);
 
   useEffect(() => {
@@ -34,6 +34,11 @@ function RemoteVideo({ stream, name }) {
       />
 
       <span className="video-name">{name || "Participant"}</span>
+      {isHost && (
+  <span className="host-badge">
+    HOST
+  </span>
+)}
     </div>
   );
 }

@@ -11,6 +11,7 @@ import {
   Users,
   LoaderCircle,
   Sparkles,
+  MonitorUp,
 } from "lucide-react";
 
 import { io } from "socket.io-client";
@@ -38,15 +39,20 @@ function MeetingRoom() {
 
   const socketRef = useRef(null);
   const peersRef = useRef({});
+  const screenTrackRef = useRef(null);
 
   // ICE candidates that arrive before the remote description is set
   const pendingCandidatesRef = useRef({});
 
   const [meeting, setMeeting] = useState(null);
+  const [meetingDuration, setMeetingDuration] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   const [cameraOn, setCameraOn] = useState(false);
+  const [isScreenSharing, setIsScreenSharing] = useState(false);
+  const [chatMessages, setChatMessages] = useState([]);
+  const [chatInput, setChatInput] = useState("");
   const [micOn, setMicOn] = useState(false);
   const [mediaStarted, setMediaStarted] = useState(false);
 
@@ -60,26 +66,49 @@ function MeetingRoom() {
 
   const isHost =
     meeting?.host?._id === user.id || meeting?.host === user.id;
+    console.log("Host Check:", { meetingHost: meeting?.host, loggedInUser: user, isHost });
 
-  // ---------------------------------------------------------------
-  // Fetch meeting details
-  // ---------------------------------------------------------------
-  useEffect(() => {
-    const fetchMeeting = async () => {
-      try {
-        const response = await api.get(`/meetings/${meetingId}`);
-        setMeeting(response.data.meeting);
-      } catch (err) {
-        setError(
-          err.response?.data?.message || "Unable to load meeting."
-        );
-      } finally {
-        setLoading(false);
-      }
-    };
+ 
+// ---------------------------------------------------------------
+// Fetch meeting details
+// ---------------------------------------------------------------
+useEffect(() => {
+  const fetchMeeting = async () => {
+    try {
+      const response = await api.get(`/meetings/${meetingId}`);
+      setMeeting(response.data.meeting);
+    } catch (err) {
+      setError(
+        err.response?.data?.message || "Unable to load meeting."
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
 
-    fetchMeeting();
-  }, [meetingId]);
+  fetchMeeting();
+}, [meetingId]);
+
+
+// Meeting Duration Timer
+useEffect(() => {
+  if (!meeting?.createdAt) return;
+
+  const updateDuration = () => {
+    const startTime = new Date(meeting.createdAt).getTime();
+    const elapsed = Math.floor((Date.now() - startTime) / 1000);
+
+    setMeetingDuration(Math.max(0, elapsed));
+  };
+
+  updateDuration();
+
+  const timer = setInterval(updateDuration, 1000);
+
+  return () => clearInterval(timer);
+}, [meeting?.createdAt]);
+
+
 
   // ---------------------------------------------------------------
   // Attach local camera preview (the ONLY place srcObject is set)
@@ -130,7 +159,7 @@ function MeetingRoom() {
     );
   };
 
-  const createPeer = (remoteSocketId, initiator, remoteName) => {
+  const createPeer = (remoteSocketId, initiator, remoteName, remoteUserId) => {
     if (peersRef.current[remoteSocketId]) {
       return peersRef.current[remoteSocketId];
     }
@@ -179,6 +208,7 @@ function MeetingRoom() {
     socketId: remoteSocketId,
     stream,
     name: remoteName || "Participant",
+    userId: remoteUserId,
   },
 ];
       });
@@ -306,12 +336,12 @@ function MeetingRoom() {
 
     socket.on("existing-peers", (peers) => {
   peers.forEach((peer) => {
-    createPeer(peer.socketId, true, peer.name);
+    createPeer(peer.socketId, true, peer.name, peer.userId);
   });
 });
 
-socket.on("peer-joined", ({ socketId, name }) => {
-  createPeer(socketId, false, name);
+socket.on("peer-joined", ({ socketId, name, userId }) => {
+  createPeer(socketId, false, name, userId);
 });
 
     socket.on("signal", handleSignal);
@@ -319,6 +349,18 @@ socket.on("peer-joined", ({ socketId, name }) => {
     socket.on("peer-left", ({ socketId }) => {
       removePeer(socketId);
     });
+
+    socket.on("meeting-ended", async () => {
+  console.log("Meeting ended by host.");
+
+  await stopMedia();
+
+  navigate("/dashboard");
+});
+
+socket.on("receive-message", (message) => {
+  setChatMessages((previous) => [...previous, message]);
+});
 
     socket.on("room-error", (message) => {
       setError(message);
@@ -454,6 +496,18 @@ connectSocket();
   setMediaError("");
 };
 
+const sendChatMessage = () => {
+  const message = chatInput.trim();
+
+  if (!message || !socketRef.current?.connected) return;
+
+  socketRef.current.emit("send-message", {
+    message,
+  });
+
+  setChatInput("");
+};
+
   const toggleMic = () => {
     const tracks = cameraStreamRef.current?.getAudioTracks();
 
@@ -519,18 +573,88 @@ connectSocket();
     setAiFilterOn(false);
   };
 
-  const handleLeaveMeeting = async () => {
-    try {
-      if (isHost) {
-        await api.patch(`/meetings/${meetingId}/end`);
+ const startScreenShare = async () => {
+  try {
+    const screenStream =
+      await navigator.mediaDevices.getDisplayMedia({
+        video: true,
+        audio: false,
+      });
+
+    const screenTrack = screenStream.getVideoTracks()[0];
+    screenTrackRef.current = screenTrack;
+
+    const restoreActions = [];
+
+    for (const [remoteSocketId, peer] of Object.entries(peersRef.current)) {
+      let sender = peer.getSenders().find(
+        (item) => item.track?.kind === "video"
+      );
+
+      if (sender) {
+        const cameraTrack =
+          streamRef.current?.getVideoTracks()[0] || null;
+
+        await sender.replaceTrack(screenTrack);
+
+        restoreActions.push(async () => {
+          await sender.replaceTrack(cameraTrack);
+        });
+      } else {
+        sender = peer.addTrack(screenTrack, screenStream);
+
+        restoreActions.push(async () => {
+          await sender.replaceTrack(null);
+        });
+
+        const offer = await peer.createOffer();
+        await peer.setLocalDescription(offer);
+
+        socketRef.current?.emit("signal", {
+          to: remoteSocketId,
+          signal: {
+            type: "offer",
+            description: peer.localDescription,
+          },
+        });
       }
-    } catch (err) {
-      console.error("End meeting error:", err);
     }
 
-    await stopMedia();
-    navigate("/dashboard");
-  };
+    screenTrack.onended = async () => {
+      for (const restore of restoreActions) {
+        try {
+          await restore();
+        } catch (error) {
+          console.error("Screen restore error:", error);
+        }
+      }
+
+      screenTrackRef.current = null;
+      setIsScreenSharing(false);
+    };
+
+    setIsScreenSharing(true);
+
+  } catch (error) {
+    console.error("Screen sharing error:", error);
+  }
+};
+
+ const handleLeaveMeeting = async () => {
+  alert("END MEETING BUTTON CLICKED");
+  console.log("IS HOST:", isHost);
+  console.log("SOCKET CONNECTED:", socketRef.current?.connected);
+  console.log("MEETING CODE:", meeting?.meetingCode);
+
+  if (isHost) {
+    socketRef.current?.emit("end-meeting", meeting.meetingCode);
+  } else {
+    socketRef.current?.emit("leave-room");
+  }
+
+  await stopMedia();
+  navigate("/dashboard");
+};
 
   // Cleanup on unmount
   useEffect(() => {
@@ -547,6 +671,18 @@ connectSocket();
       streamRef.current?.getTracks().forEach((track) => track.stop());
     };
   }, []);
+
+
+const formatDuration = (seconds) => {
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const remainingSeconds = seconds % 60;
+
+  return [hours, minutes, remainingSeconds]
+    .map((value) => String(value).padStart(2, "0"))
+    .join(":");
+};
+
 
   // ---------------------------------------------------------------
   // Render
@@ -601,6 +737,10 @@ connectSocket();
 
         {error && <div className="meeting-error">{error}</div>}
 
+        <div className="meeting-duration">
+  <span>Meeting Duration</span>
+  <strong>{formatDuration(meetingDuration)}</strong>
+</div>
         <div className="meeting-grid">
           {/* Local Video: <video> is always mounted, only hidden when off */}
           <div className="video-card">
@@ -631,6 +771,11 @@ connectSocket();
             )}
 
             <span className="video-name">{user.name || "You"}</span>
+            {isHost && (
+  <span className="host-badge">
+    HOST
+  </span>
+)}
           </div>
 
           {/* Remote Participants */}
@@ -639,6 +784,10 @@ connectSocket();
               key={participant.socketId}
               stream={participant.stream}
               name={participant.name}
+              isHost={
+  String(participant.userId) ===
+  String(meeting?.host?._id || meeting?.host)
+}
             />
           ))}
 
@@ -707,6 +856,15 @@ connectSocket();
           )}
 
           <button
+            className="control-button"
+            onClick={startScreenShare}
+            disabled={isScreenSharing}
+          >
+            <MonitorUp size={20} />
+            {isScreenSharing ? "Sharing Screen" : "Share Screen"}
+          </button>
+
+          <button
             className="control-button leave-button"
             onClick={handleLeaveMeeting}
           >
@@ -714,6 +872,42 @@ connectSocket();
             {isHost ? "End Meeting" : "Leave Meeting"}
           </button>
         </div>
+
+        {/* Live Meeting Chat */}
+<div className="meeting-chat">
+  <h3>Live Meeting Chat</h3>
+
+  <div className="chat-messages">
+    {chatMessages.map((chat) => (
+      <div key={chat.id} className="chat-message">
+        <strong>{chat.name}</strong>
+        <p>{chat.message}</p>
+        <small>
+          {new Date(chat.time).toLocaleTimeString()}
+        </small>
+      </div>
+    ))}
+  </div>
+
+  <form
+    className="chat-input-area"
+    onSubmit={(e) => {
+      e.preventDefault();
+      sendChatMessage();
+    }}
+  >
+    <input
+      type="text"
+      value={chatInput}
+      onChange={(e) => setChatInput(e.target.value)}
+      placeholder="Type your message..."
+    />
+
+    <button type="submit">
+      Send
+    </button>
+  </form>
+</div>
 
         {/* AI Filter Status */}
         {mediaStarted && (
