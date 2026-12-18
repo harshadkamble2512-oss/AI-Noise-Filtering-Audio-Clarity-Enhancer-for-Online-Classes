@@ -187,6 +187,7 @@ useEffect(() => {
     };
 
     peer.ontrack = (event) => {
+      console.log("REMOTE TRACK RECEIVED:", remoteSocketId, event.track.kind);
       const stream = event.streams[0];
 
       setRemoteStreams((previous) => {
@@ -334,6 +335,10 @@ useEffect(() => {
       socket.emit("join-room", meetingId);
     });
 
+    socket.on("connect_error", (error) => {
+  console.log("SOCKET CONNECTION ERROR:", error.message);
+});
+
     socket.on("existing-peers", (peers) => {
   peers.forEach((peer) => {
     createPeer(peer.socketId, true, peer.name, peer.userId);
@@ -341,14 +346,14 @@ useEffect(() => {
 });
 
 socket.on("peer-joined", ({ socketId, name, userId }) => {
+  console.log("PEER JOINED EVENT RECEIVED:", name, socketId);
   createPeer(socketId, false, name, userId);
 });
 
-    socket.on("signal", handleSignal);
-
     socket.on("peer-left", ({ socketId }) => {
-      removePeer(socketId);
-    });
+  removePeer(socketId);
+});
+socket.on("signal", handleSignal);
 
     socket.on("meeting-ended", async () => {
   console.log("Meeting ended by host.");
