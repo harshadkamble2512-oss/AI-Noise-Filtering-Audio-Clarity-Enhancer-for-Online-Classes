@@ -295,17 +295,18 @@ socket.on("send-message", (messageData) => {
   // Disconnect
   // =============================
 
-  socket.on("disconnect", () => {
-    const meetingCode = socket.data.meetingCode;
+  socket.on("disconnect", async () => {
+  const meetingCode = socket.data.meetingCode;
 
-    if (meetingCode) {
-      socket.to(meetingCode).emit("peer-left", {
-        socketId: socket.id,
-      });
-    }
+  if (meetingCode) {
+    socket.to(meetingCode).emit("peer-left", {
+      socketId: socket.id,
+    });
+  }
 
-    console.log("User disconnected:", socket.user.id);
-  });
+  console.log("User disconnected:", socket.user.id);
+});
+
 });
 
 // ===============================
