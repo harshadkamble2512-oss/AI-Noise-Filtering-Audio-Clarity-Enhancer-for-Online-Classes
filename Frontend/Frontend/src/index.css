@@ -1021,6 +1021,7 @@ footer {
   padding: 25px;
   border-radius: 15px;
   color: #e2e8f0;
+  margin-top: 20px;
 }
 
 .meeting-information h3 {
@@ -1315,4 +1316,11 @@ footer {
   border: none;
   border-radius: 8px;
   cursor: pointer;
+}
+
+/* Active Speaker Highlight */
+.remote-video-card.active-speaker {
+  border: 3px solid #22c55e;
+  box-shadow: 0 0 18px rgba(34, 197, 94, 0.65);
+  transition: border 0.2s ease, box-shadow 0.2s ease;
 }
