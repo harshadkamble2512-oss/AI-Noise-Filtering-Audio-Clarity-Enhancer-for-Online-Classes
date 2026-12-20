@@ -13,6 +13,7 @@ function Register() {
   });
 
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
   const [loading, setLoading] = useState(false);
 
   function handleChange(event) {
@@ -37,7 +38,12 @@ function Register() {
         JSON.stringify(response.data.user)
       );
 
-      navigate("/dashboard");
+      sessionStorage.setItem(
+  "registrationSuccess",
+  "Account Created Successfully! Welcome to AI Classroom."
+);
+
+navigate("/dashboard");
     } catch (error) {
       setError(
         error.response?.data?.message ||

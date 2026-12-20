@@ -25,6 +25,10 @@ function Dashboard() {
   const [loginSuccess, setLoginSuccess] = useState(
   sessionStorage.getItem("loginSuccess") || ""
 );
+
+const [registrationSuccess, setRegistrationSuccess] = useState(
+  sessionStorage.getItem("registrationSuccess") || ""
+);
   const [createdMeeting, setCreatedMeeting] = useState(null);
 
   useEffect(() => {
@@ -37,6 +41,17 @@ function Dashboard() {
 
   return () => clearTimeout(timer);
 }, [loginSuccess]);
+
+useEffect(() => {
+  if (!registrationSuccess) return;
+
+  const timer = setTimeout(() => {
+    setRegistrationSuccess("");
+    sessionStorage.removeItem("registrationSuccess");
+  }, 4000);
+
+  return () => clearTimeout(timer);
+}, [registrationSuccess]);
 
   const user = JSON.parse(localStorage.getItem("user") || "{}");
 
@@ -175,6 +190,12 @@ function Dashboard() {
         {loginSuccess && (
   <div className="dashboard-alert success-alert">
     {loginSuccess}
+  </div>
+)}
+
+{registrationSuccess && (
+  <div className="dashboard-alert success-alert">
+    {registrationSuccess}
   </div>
 )}
 
