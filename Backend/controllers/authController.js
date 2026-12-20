@@ -1,6 +1,11 @@
 const User = require("../models/User");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
+const { OAuth2Client } = require("google-auth-library");
+
+const googleClient = new OAuth2Client(
+  process.env.GOOGLE_CLIENT_ID
+);
 
 function createToken(user) {
   return jwt.sign(
@@ -139,6 +144,79 @@ exports.login = async (req, res) => {
 
     return res.status(500).json({
       message: "Login failed",
+    });
+  }
+};
+
+// GOOGLE LOGIN
+exports.googleLogin = async (req, res) => {
+  try {
+    const { credential } = req.body;
+
+    if (!credential) {
+      return res.status(400).json({
+        message: "Google credential is required",
+      });
+    }
+
+    const ticket = await googleClient.verifyIdToken({
+      idToken: credential,
+      audience: process.env.GOOGLE_CLIENT_ID,
+    });
+
+    const payload = ticket.getPayload();
+
+    if (!payload || !payload.email || !payload.sub || !payload.email_verified) {
+      return res.status(401).json({
+        message: "Invalid Google account",
+      });
+    }
+
+    const email = payload.email.trim().toLowerCase();
+
+    let user = await User.findOne({
+      googleId: payload.sub,
+    });
+
+    if (!user) {
+      user = await User.findOne({ email });
+
+      if (user) {
+        if (user.googleId && user.googleId !== payload.sub) {
+          return res.status(409).json({
+            message: "This email is linked to another Google account",
+          });
+        }
+
+        user.googleId = payload.sub;
+        await user.save();
+      } else {
+        user = await User.create({
+          name: payload.name || email.split("@")[0],
+          email,
+          googleId: payload.sub,
+          role: "student",
+        });
+      }
+    }
+
+    const token = createToken(user);
+
+    return res.status(200).json({
+      message: "Google login successful",
+      token,
+      user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+      },
+    });
+  } catch (error) {
+    console.error("Google Login Error:", error.message);
+
+    return res.status(401).json({
+      message: "Google login failed",
     });
   }
 };
