@@ -1,6 +1,7 @@
 import { Link, useNavigate } from "react-router-dom";
 import { useState } from "react";
 import api from "../services/api";
+import { GoogleLogin } from "@react-oauth/google";
 
 function Login() {
   const navigate = useNavigate();
@@ -54,6 +55,35 @@ navigate("/dashboard");
     }
   }
 
+    async function handleGoogleSuccess(response) {
+    setError("");
+
+    try {
+      const result = await api.post("/auth/google", {
+        credential: response.credential,
+      });
+
+      localStorage.setItem("token", result.data.token);
+
+      localStorage.setItem(
+        "user",
+        JSON.stringify(result.data.user)
+      );
+
+      sessionStorage.setItem(
+        "loginSuccess",
+        "Login Successfully! Welcome to AI Classroom."
+      );
+
+      navigate("/dashboard");
+    } catch (error) {
+      setError(
+        error.response?.data?.message ||
+          "Google Login failed. Please try again."
+      );
+    }
+  }
+
   return (
     <div className="auth-page">
       <div className="auth-card">
@@ -104,6 +134,17 @@ navigate("/dashboard");
             {loading ? "Signing In..." : "Login"}
           </button>
         </form>
+
+                <div className="google-login-section">
+          <p>OR</p>
+
+          <GoogleLogin
+            onSuccess={handleGoogleSuccess}
+            onError={() => {
+              setError("Google Login Failed. Please try again.");
+            }}
+          />
+        </div>
 
         <p className="auth-footer">
           Don't have an account?{" "}
