@@ -37,11 +37,12 @@ function Login() {
         JSON.stringify(response.data.user)
       );
 
-setSuccess("Login Successfully! Welcome to AI Classroom.");
+sessionStorage.setItem(
+  "loginSuccess",
+  "Login Successfully! Welcome to AI Classroom."
+);
 
-setTimeout(() => {
-  navigate("/dashboard");
-}, 2000);
+navigate("/dashboard");
 
     } catch (error) {
       setError(
