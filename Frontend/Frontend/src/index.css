@@ -1324,3 +1324,14 @@ footer {
   box-shadow: 0 0 18px rgba(34, 197, 94, 0.65);
   transition: border 0.2s ease, box-shadow 0.2s ease;
 }
+
+.success-message {
+  color: #16a34a;
+  background: #dcfce7;
+  border: 1px solid #86efac;
+  padding: 12px;
+  border-radius: 8px;
+  text-align: center;
+  font-weight: 600;
+  margin: 12px 0;
+}

@@ -351,6 +351,7 @@ socket.on("peer-joined", ({ socketId, name, userId }) => {
 });
 
     socket.on("peer-left", ({ socketId }) => {
+  console.log("PEER LEFT EVENT RECEIVED:", socketId);
   removePeer(socketId);
 });
 socket.on("signal", handleSignal);

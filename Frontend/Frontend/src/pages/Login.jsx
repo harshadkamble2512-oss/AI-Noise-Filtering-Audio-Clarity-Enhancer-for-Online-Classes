@@ -11,6 +11,7 @@ function Login() {
   });
 
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
   const [loading, setLoading] = useState(false);
 
   function handleChange(event) {
@@ -24,6 +25,7 @@ function Login() {
     event.preventDefault();
 
     setError("");
+    setSuccess("");
     setLoading(true);
 
     try {
@@ -35,7 +37,12 @@ function Login() {
         JSON.stringify(response.data.user)
       );
 
-      navigate("/dashboard");
+setSuccess("Login Successfully! Welcome to AI Classroom.");
+
+setTimeout(() => {
+  navigate("/dashboard");
+}, 2000);
+
     } catch (error) {
       setError(
         error.response?.data?.message ||
@@ -81,6 +88,12 @@ function Login() {
           />
 
           {error && <p className="error-message">{error}</p>}
+
+          {success && (
+  <p className="success-message">
+    {success}
+  </p>
+)}
 
           <button
             type="submit"
