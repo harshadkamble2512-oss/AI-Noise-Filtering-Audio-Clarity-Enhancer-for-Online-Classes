@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Video,
@@ -22,7 +22,21 @@ function Dashboard() {
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [loginSuccess, setLoginSuccess] = useState(
+  sessionStorage.getItem("loginSuccess") || ""
+);
   const [createdMeeting, setCreatedMeeting] = useState(null);
+
+  useEffect(() => {
+  if (!loginSuccess) return;
+
+  const timer = setTimeout(() => {
+    setLoginSuccess("");
+    sessionStorage.removeItem("loginSuccess");
+  }, 4000);
+
+  return () => clearTimeout(timer);
+}, [loginSuccess]);
 
   const user = JSON.parse(localStorage.getItem("user") || "{}");
 
@@ -157,6 +171,12 @@ function Dashboard() {
             {message}
           </div>
         )}
+
+        {loginSuccess && (
+  <div className="dashboard-alert success-alert">
+    {loginSuccess}
+  </div>
+)}
 
         <section className="dashboard-stats">
           <div className="dashboard-stat-card">
