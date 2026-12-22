@@ -1,6 +1,7 @@
 import { Link, useNavigate } from "react-router-dom";
 import { useState } from "react";
 import api from "../services/api";
+import { GoogleLogin } from "@react-oauth/google";
 
 function Register() {
   const navigate = useNavigate();
@@ -51,6 +52,34 @@ navigate("/dashboard");
       );
     } finally {
       setLoading(false);
+    }
+  }
+
+    async function handleGoogleSuccess(response) {
+    setError("");
+
+    try {
+      const result = await api.post("/auth/google", {
+        credential: response.credential,
+      });
+
+      localStorage.setItem("token", result.data.token);
+      localStorage.setItem(
+        "user",
+        JSON.stringify(result.data.user)
+      );
+
+      sessionStorage.setItem(
+        "registrationSuccess",
+        "Account Created Successfully! Welcome to AI Classroom."
+      );
+
+      navigate("/dashboard");
+    } catch (error) {
+      setError(
+        error.response?.data?.message ||
+          "Google Sign Up failed. Please try again."
+      );
     }
   }
 
@@ -120,6 +149,17 @@ navigate("/dashboard");
             {loading ? "Creating Account..." : "Create Account"}
           </button>
         </form>
+
+                <div className="google-login-section">
+          <p>OR</p>
+
+          <GoogleLogin
+            onSuccess={handleGoogleSuccess}
+            onError={() => {
+              setError("Google Sign Up Failed. Please try again.");
+            }}
+          />
+        </div>
 
         <p className="auth-footer">
           Already registered? <Link to="/login">Login</Link>
