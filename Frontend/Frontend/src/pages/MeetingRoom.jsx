@@ -159,7 +159,13 @@ useEffect(() => {
     );
   };
 
-  const createPeer = (remoteSocketId, initiator, remoteName, remoteUserId) => {
+  const createPeer = (
+  remoteSocketId,
+  initiator,
+  remoteName,
+  remoteUserId,
+  remoteAvatar
+) => {
     if (peersRef.current[remoteSocketId]) {
       return peersRef.current[remoteSocketId];
     }
@@ -203,13 +209,14 @@ useEffect(() => {
           );
         }
 
-        return [
+       return [
   ...previous,
   {
     socketId: remoteSocketId,
     stream,
     name: remoteName || "Participant",
     userId: remoteUserId,
+    avatar: remoteAvatar || "",
   },
 ];
       });
@@ -339,20 +346,35 @@ useEffect(() => {
   console.log("SOCKET CONNECTION ERROR:", error.message);
 });
 
-    socket.on("existing-peers", (peers) => {
+   socket.on("existing-peers", (peers) => {
   peers.forEach((peer) => {
-    createPeer(peer.socketId, true, peer.name, peer.userId);
+    createPeer(
+      peer.socketId,
+      true,
+      peer.name,
+      peer.userId,
+      peer.avatar
+    );
   });
 });
 
-socket.on("peer-joined", ({ socketId, name, userId }) => {
+socket.on("peer-joined", ({ socketId, name, userId, avatar }) => {
   console.log("PEER JOINED EVENT RECEIVED:", name, socketId);
-  createPeer(socketId, false, name, userId);
+  createPeer(socketId, false, name, userId, avatar);
 });
 
     socket.on("peer-left", ({ socketId }) => {
   console.log("PEER LEFT EVENT RECEIVED:", socketId);
   removePeer(socketId);
+});
+socket.on("participant-camera-state", ({ socketId, cameraOn }) => {
+  setRemoteStreams((previous) =>
+    previous.map((participant) =>
+      participant.socketId === socketId
+        ? { ...participant, cameraOn }
+        : participant
+    )
+  );
 });
 socket.on("signal", handleSignal);
 
@@ -499,6 +521,9 @@ connectSocket();
   });
 
   setCameraOn(next);
+  socketRef.current?.emit("camera-state", {
+  cameraOn: next,
+});
   setMediaError("");
 };
 
@@ -768,8 +793,24 @@ const formatDuration = (seconds) => {
             {!cameraOn && (
               <div className="video-placeholder">
                 <div className="avatar-circle">
-                  <Users size={42} />
-                </div>
+  {user.avatar ? (
+    <img
+      src={user.avatar}
+      alt={`${user.name} avatar`}
+      className="user-avatar-image"
+    />
+  ) : (
+    <span>
+      {user.name
+        ?.trim()
+        .split(/\s+/)
+        .slice(0, 2)
+        .map((part) => part[0])
+        .join("")
+        .toUpperCase() || "U"}
+    </span>
+  )}
+</div>
 
                 <h3>Your Camera Preview</h3>
                 <p>Camera is off</p>
@@ -790,6 +831,8 @@ const formatDuration = (seconds) => {
               key={participant.socketId}
               stream={participant.stream}
               name={participant.name}
+              avatar={participant.avatar}
+              cameraOn={participant.cameraOn}
               isHost={
   String(participant.userId) ===
   String(meeting?.host?._id || meeting?.host)

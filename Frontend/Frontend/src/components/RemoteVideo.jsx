@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
-function RemoteVideo({ stream, name, isHost }) {
+function RemoteVideo({ stream, name, isHost, avatar, cameraOn }) {
     const [isSpeaking, setIsSpeaking] = useState(false);
   const videoRef = useRef(null);
   const audioContextRef = useRef(null);
@@ -83,11 +83,39 @@ function RemoteVideo({ stream, name, isHost }) {
   }`}
 >
       <video
-        ref={videoRef}
-        autoPlay
-        playsInline
-        className="remote-video"
-      />
+  ref={videoRef}
+  autoPlay
+  playsInline
+  className="remote-video"
+  style={{
+    display: cameraOn === false ? "none" : "block",
+  }}
+/>
+
+{cameraOn === false && (
+  <div className="video-placeholder">
+    <div className="avatar-circle">
+      {avatar ? (
+        <img
+          src={avatar}
+          alt={`${name} avatar`}
+          className="user-avatar-image"
+        />
+      ) : (
+        <span>
+          {name
+            ?.trim()
+            .split(/\s+/)
+            .slice(0, 2)
+            .map((part) => part[0])
+            .join("")
+            .toUpperCase() || "U"}
+        </span>
+      )}
+    </div>
+    <p>Camera is off</p>
+  </div>
+)}
 
       <span className="video-name">{name || "Participant"}</span>
       {isHost && (
