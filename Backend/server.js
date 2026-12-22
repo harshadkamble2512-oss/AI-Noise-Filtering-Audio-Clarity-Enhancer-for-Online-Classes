@@ -74,7 +74,7 @@ io.use(async (socket, next) => {
 
     const user = await User.findById(
   decoded.id || decoded.userId
-).select("name role");
+).select("name role avatar");
 
 if (!user) {
   return next(new Error("User not found"));
@@ -84,6 +84,7 @@ socket.user = {
   id: user._id.toString(),
   name: user.name,
   role: user.role,
+  avatar: user.avatar || "",
 };
 
     if (!socket.user.id) {
@@ -154,16 +155,18 @@ io.on("connection", (socket) => {
   socketId: peerSocket.id,
   userId: peerSocket.user.id,
   name: peerSocket.user.name,
+  avatar: peerSocket.user.avatar || "",
 }));
 
       // Send existing participants to new user
       socket.emit("existing-peers", existingPeers);
 
       // Notify other participants
-      socket.to(code).emit("peer-joined", {
+     socket.to(code).emit("peer-joined", {
   socketId: socket.id,
   userId: socket.user.id,
   name: socket.user.name,
+  avatar: socket.user.avatar || "",
 });
 
       console.log(
@@ -174,6 +177,17 @@ io.on("connection", (socket) => {
 
       socket.emit("room-error", "Unable to join room");
     }
+  });
+
+    socket.on("camera-state", ({ cameraOn }) => {
+    const meetingCode = socket.data.meetingCode;
+
+    if (!meetingCode) return;
+
+    socket.to(meetingCode).emit("participant-camera-state", {
+      socketId: socket.id,
+      cameraOn: Boolean(cameraOn),
+    });
   });
 
   // =============================
