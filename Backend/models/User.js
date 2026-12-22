@@ -31,6 +31,11 @@ googleId: {
   sparse: true,
 },
 
+avatar: {
+  type: String,
+  default: "",
+},
+
     role: {
       type: String,
       enum: ["student", "teacher"],

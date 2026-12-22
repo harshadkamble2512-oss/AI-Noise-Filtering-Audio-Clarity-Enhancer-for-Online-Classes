@@ -78,6 +78,7 @@ exports.register = async (req, res) => {
         name: user.name,
         email: user.email,
         role: user.role,
+        avatar: user.avatar || "",
       },
     });
   } catch (error) {
@@ -137,6 +138,7 @@ exports.login = async (req, res) => {
         name: user.name,
         email: user.email,
         role: user.role,
+        avatar: user.avatar || "",
       },
     });
   } catch (error) {
@@ -200,6 +202,9 @@ exports.googleLogin = async (req, res) => {
       }
     }
 
+    user.avatar = payload.picture || user.avatar || "";
+await user.save();
+
     const token = createToken(user);
 
     return res.status(200).json({
@@ -210,6 +215,7 @@ exports.googleLogin = async (req, res) => {
         name: user.name,
         email: user.email,
         role: user.role,
+        avatar: user.avatar,
       },
     });
   } catch (error) {
