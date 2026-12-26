@@ -2,7 +2,7 @@
 
 Final Year Project
 
-# AI Classroom -- AI Noise-Filtering & Audio Clarity Enhancer for Online Classes
+# ClearWave AI -- AI Noise-Filtering & Audio Clarity Enhancer for Online Classes
 
 An online classroom application that combines real-time audio/video
 meetings with AI-powered noise filtering to improve speech clarity
@@ -10,7 +10,7 @@ during online classes.
 
 ## Project Overview
 
-AI Classroom is designed to provide a virtual classroom experience for
+ClearWave AI1 is designed to provide a virtual classroom experience for
 teachers and students. Users can register or sign in, create or join
 meetings, communicate through audio/video, share their screens, and use
 an AI noise-filtering service to reduce background noise.
@@ -244,7 +244,7 @@ the next project stages.
 
 ## Author
 
-**AI Classroom -- AI Noise-Filtering & Audio Clarity Enhancer for Online
+**ClearWave AI -- AI Noise-Filtering & Audio Clarity Enhancer for Online
 Classes**
 
 Developed as an academic project.
