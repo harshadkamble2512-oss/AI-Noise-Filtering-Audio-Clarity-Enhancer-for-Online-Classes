@@ -29,7 +29,7 @@ from deepfilter_stream import DeepFilterModel
 # --------------------------------------------------
 
 app = FastAPI(
-    title="AI Classroom Audio Enhancement API",
+    title="ClearWave AI Audio Enhancement API",
     description="File and live audio noise filtering",
     version="2.0.0"
 )
@@ -80,7 +80,7 @@ print("Streaming Sample Rate:", streaming_model.sample_rate)
 @app.get("/")
 def home():
     return {
-        "message": "AI Classroom API is running",
+        "message": "ClearWave AI API is running",
         "file_enhancement": True,
         "live_streaming": True
     }
