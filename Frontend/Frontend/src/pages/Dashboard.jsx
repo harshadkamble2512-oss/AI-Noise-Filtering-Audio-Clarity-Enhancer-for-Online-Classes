@@ -1,7 +1,8 @@
+
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-  Video,
+  AudioWaveform,
   Plus,
   LogIn,
   Copy,
@@ -22,39 +23,40 @@ function Dashboard() {
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-  const [loginSuccess, setLoginSuccess] = useState(
-  sessionStorage.getItem("loginSuccess") || ""
-);
 
-const [registrationSuccess, setRegistrationSuccess] = useState(
-  sessionStorage.getItem("registrationSuccess") || ""
-);
+  const [loginSuccess, setLoginSuccess] = useState(
+    sessionStorage.getItem("loginSuccess") || ""
+  );
+
+  const [registrationSuccess, setRegistrationSuccess] = useState(
+    sessionStorage.getItem("registrationSuccess") || ""
+  );
+
   const [createdMeeting, setCreatedMeeting] = useState(null);
 
   useEffect(() => {
-  if (!loginSuccess) return;
+    if (!loginSuccess) return;
 
-  const timer = setTimeout(() => {
-    setLoginSuccess("");
-    sessionStorage.removeItem("loginSuccess");
-  }, 4000);
+    const timer = setTimeout(() => {
+      setLoginSuccess("");
+      sessionStorage.removeItem("loginSuccess");
+    }, 4000);
 
-  return () => clearTimeout(timer);
-}, [loginSuccess]);
+    return () => clearTimeout(timer);
+  }, [loginSuccess]);
 
-useEffect(() => {
-  if (!registrationSuccess) return;
+  useEffect(() => {
+    if (!registrationSuccess) return;
 
-  const timer = setTimeout(() => {
-    setRegistrationSuccess("");
-    sessionStorage.removeItem("registrationSuccess");
-  }, 4000);
+    const timer = setTimeout(() => {
+      setRegistrationSuccess("");
+      sessionStorage.removeItem("registrationSuccess");
+    }, 4000);
 
-  return () => clearTimeout(timer);
-}, [registrationSuccess]);
+    return () => clearTimeout(timer);
+  }, [registrationSuccess]);
 
   const user = JSON.parse(localStorage.getItem("user") || "{}");
-
   const isTeacher = user.role === "teacher";
 
   // Create Meeting
@@ -142,12 +144,12 @@ useEffect(() => {
       <header className="dashboard-header">
         <div className="dashboard-brand">
           <div className="brand-icon">
-            <Video size={25} />
+            <AudioWaveform size={25} />
           </div>
 
           <div>
-            <h2>AI Classroom</h2>
-            <p>Smart Online Learning Platform</p>
+            <h2>ClearWave AI</h2>
+            <p>Clear Sound. Smarter Learning.</p>
           </div>
         </div>
 
@@ -161,16 +163,16 @@ useEffect(() => {
         <section className="dashboard-welcome">
           <div>
             <span className="dashboard-label">
-              <Sparkles size={15} /> AI POWERED LEARNING
+              <Sparkles size={15} /> AI-POWERED AUDIO ENHANCEMENT
             </span>
 
             <h1>
-              Welcome back,{" "}
-              {user.name || "User"}!
+              Welcome back, {user.name || "User"}!
             </h1>
 
             <p>
-              Start a new class or join an existing online classroom.
+              Start a new online class or join an existing classroom
+              with clearer, AI-enhanced audio.
             </p>
           </div>
         </section>
@@ -188,16 +190,16 @@ useEffect(() => {
         )}
 
         {loginSuccess && (
-  <div className="dashboard-alert success-alert">
-    {loginSuccess}
-  </div>
-)}
+          <div className="dashboard-alert success-alert">
+            {loginSuccess}
+          </div>
+        )}
 
-{registrationSuccess && (
-  <div className="dashboard-alert success-alert">
-    {registrationSuccess}
-  </div>
-)}
+        {registrationSuccess && (
+          <div className="dashboard-alert success-alert">
+            {registrationSuccess}
+          </div>
+        )}
 
         <section className="dashboard-stats">
           <div className="dashboard-stat-card">
@@ -215,8 +217,8 @@ useEffect(() => {
               <Users />
             </div>
             <div>
-              <h3>Virtual Classroom</h3>
-              <p>Connect with participants</p>
+              <h3>Virtual Classrooms</h3>
+              <p>Connect with teachers and students</p>
             </div>
           </div>
 
@@ -225,8 +227,8 @@ useEffect(() => {
               <Clock />
             </div>
             <div>
-              <h3>Real-time Classes</h3>
-              <p>Online meeting management</p>
+              <h3>Real-Time Sessions</h3>
+              <p>Seamless online communication</p>
             </div>
           </div>
         </section>
@@ -332,7 +334,7 @@ useEffect(() => {
 
         <footer className="dashboard-footer">
           <p>
-            AI Classroom © 2026 | Intelligent Online Learning
+            ClearWave AI © 2026 | Clear Sound. Smarter Learning.
           </p>
         </footer>
       </main>
