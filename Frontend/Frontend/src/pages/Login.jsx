@@ -1,5 +1,7 @@
+
 import { Link, useNavigate } from "react-router-dom";
 import { useState } from "react";
+import { AudioWaveform } from "lucide-react";
 import api from "../services/api";
 import { GoogleLogin } from "@react-oauth/google";
 
@@ -38,13 +40,12 @@ function Login() {
         JSON.stringify(response.data.user)
       );
 
-sessionStorage.setItem(
-  "loginSuccess",
-  "Login Successfully! Welcome to AI Classroom."
-);
+      sessionStorage.setItem(
+        "loginSuccess",
+        "Login Successfully! Welcome to ClearWave AI."
+      );
 
-navigate("/dashboard");
-
+      navigate("/dashboard");
     } catch (error) {
       setError(
         error.response?.data?.message ||
@@ -55,7 +56,7 @@ navigate("/dashboard");
     }
   }
 
-    async function handleGoogleSuccess(response) {
+  async function handleGoogleSuccess(response) {
     setError("");
 
     try {
@@ -72,7 +73,7 @@ navigate("/dashboard");
 
       sessionStorage.setItem(
         "loginSuccess",
-        "Login Successfully! Welcome to AI Classroom."
+        "Login Successfully! Welcome to ClearWave AI."
       );
 
       navigate("/dashboard");
@@ -88,7 +89,8 @@ navigate("/dashboard");
     <div className="auth-page">
       <div className="auth-card">
         <Link to="/" className="logo">
-          AI Classroom
+          <AudioWaveform size={28} />
+          <span>ClearWave AI</span>
         </Link>
 
         <h1>Welcome Back</h1>
@@ -118,13 +120,13 @@ navigate("/dashboard");
             required
           />
 
-          {error && <p className="error-message">{error}</p>}
+          {error && (
+            <p className="error-message">{error}</p>
+          )}
 
           {success && (
-  <p className="success-message">
-    {success}
-  </p>
-)}
+            <p className="success-message">{success}</p>
+          )}
 
           <button
             type="submit"
@@ -135,7 +137,7 @@ navigate("/dashboard");
           </button>
         </form>
 
-                <div className="google-login-section">
+        <div className="google-login-section">
           <p>OR</p>
 
           <GoogleLogin
