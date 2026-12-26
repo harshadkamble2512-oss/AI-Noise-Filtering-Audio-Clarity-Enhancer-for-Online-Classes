@@ -1,3 +1,4 @@
+
 import { Link } from "react-router-dom";
 
 import Navbar from "../components/Navbar";
@@ -12,18 +13,19 @@ function Home() {
         <section className="hero">
           <div className="hero-content">
             <span className="badge">
-              AI-Powered Online Learning
+              AI-POWERED AUDIO ENHANCEMENT
             </span>
 
             <h1>
-              Learn Together.
+              Clear Sound.
               <br />
-              <span>Hear Every Word.</span>
+              <span>Smarter Learning.</span>
             </h1>
 
             <p>
-              Join online classes with AI-powered background
-              noise reduction and clearer voice communication.
+              Experience clearer online classes with AI-powered
+              noise filtering and intelligent voice enhancement.
+              Focus on learning, not background noise.
             </p>
 
             <div className="hero-buttons">
@@ -32,55 +34,59 @@ function Home() {
               </Link>
 
               <Link to="/login" className="secondary-button">
-                Join Your Class
+                Join a Meeting
               </Link>
             </div>
 
             <div className="hero-status">
               <span className="status-dot"></span>
-              Designed for smarter online classes
+              Intelligent Audio. Better Communication.
             </div>
           </div>
 
           <div className="preview-card">
             <div className="preview-header">
-              <span>● Live Classroom</span>
-              <span>AI Audio</span>
+              <span>● LIVE SESSION</span>
+              <span>ClearWave AI</span>
             </div>
 
             <div className="preview-video">
-              <div className="avatar">👨‍🏫</div>
-              <h3>Computer Engineering</h3>
-              <p>Online Learning Session</p>
+              <div className="avatar">🎙️</div>
+              <h3>Crystal Clear Audio</h3>
+              <p>AI-Enhanced Learning Experience</p>
             </div>
 
             <div className="audio-panel">
               <div>
-                <strong>Noise Cancellation</strong>
-                <p>Background noise filtering</p>
+                <strong>AI Noise Filtering</strong>
+                <p>Unwanted background noise reduction</p>
               </div>
 
-              <span className="active-label">READY</span>
+              <span className="active-label">ACTIVE</span>
             </div>
 
             <div className="audio-panel">
               <div>
                 <strong>Voice Enhancement</strong>
-                <p>Speech clarity processing</p>
+                <p>Improved speech clarity</p>
               </div>
 
-              <span className="active-label">READY</span>
+              <span className="active-label">ACTIVE</span>
             </div>
           </div>
         </section>
 
         <section className="features-section">
           <div className="section-heading">
-            <span className="badge">KEY FEATURES</span>
-            <h2>Everything for a better classroom</h2>
+            <span className="badge">OUR FEATURES</span>
+
+            <h2>
+              Everything You Need for Clearer Communication
+            </h2>
+
             <p>
-              Communication tools combined with intelligent
-              audio enhancement.
+              Powerful meeting features combined with
+              intelligent AI audio technology.
             </p>
           </div>
 
@@ -88,25 +94,25 @@ function Home() {
             <FeatureCard
               icon="🎙️"
               title="AI Noise Filtering"
-              description="Reduce unwanted background noise during online classes."
+              description="Reduce unwanted background noise for distraction-free communication."
             />
 
             <FeatureCard
               icon="🔊"
               title="Voice Clarity"
-              description="Enhance speech so participants can hear more clearly."
+              description="Enhance speech quality for a clearer listening experience."
             />
 
             <FeatureCard
               icon="📹"
               title="Video Meetings"
-              description="Meet your teacher and classmates in a virtual classroom."
+              description="Connect with teachers and classmates through online meetings."
             />
 
             <FeatureCard
               icon="💬"
               title="Live Chat"
-              description="Communicate with other participants during class."
+              description="Share messages and communicate during live sessions."
             />
           </div>
         </section>
@@ -114,7 +120,7 @@ function Home() {
 
       <footer>
         <p>
-          © 2026 AI Classroom | Final Year Project
+          © 2026 ClearWave AI | Clear Sound. Smarter Learning.
         </p>
       </footer>
     </>

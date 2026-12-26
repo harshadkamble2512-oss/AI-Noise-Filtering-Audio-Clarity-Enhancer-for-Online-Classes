@@ -1363,3 +1363,237 @@ footer {
 .avatar-circle {
   overflow: hidden;
 }
+
+
+/* =========================
+   CLEARWAVE AI - HOMEPAGE
+========================= */
+
+/* Navbar Branding */
+.navbar {
+  padding: 18px 7%;
+  box-shadow: 0 4px 20px rgba(15, 23, 42, 0.04);
+}
+
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #2563eb;
+  font-size: 25px;
+  font-weight: 800;
+  letter-spacing: -0.8px;
+}
+
+.logo svg {
+  color: #2563eb;
+}
+
+/* Navigation Links */
+.nav-links a {
+  transition: color 0.2s ease;
+}
+
+.nav-links a:hover {
+  color: #2563eb;
+}
+
+.nav-links .nav-button {
+  color: white;
+  border-radius: 9px;
+  padding: 12px 22px;
+}
+
+/* Hero Section */
+.hero {
+  padding: 100px 7%;
+  background:
+    radial-gradient(circle at 85% 20%, #dbeafe 0%, transparent 35%),
+    linear-gradient(135deg, #f8faff, #eef4ff);
+}
+
+.hero-content {
+  max-width: 650px;
+}
+
+.hero h1 {
+  color: #14213d;
+  font-weight: 800;
+  letter-spacing: -2.5px;
+}
+
+.hero h1 span {
+  color: #2563eb;
+}
+
+.hero-content > p {
+  font-size: 16px;
+  line-height: 1.9;
+  color: #64748b;
+}
+
+.badge {
+  background: #dbeafe;
+  color: #2563eb;
+  border: 1px solid #bfdbfe;
+}
+
+.primary-button {
+  background: #2563eb;
+  padding: 14px 25px;
+  border-radius: 9px;
+  box-shadow: 0 6px 15px rgba(37, 99, 235, 0.18);
+}
+
+.primary-button:hover {
+  background: #1d4ed8;
+  transform: translateY(-2px);
+}
+
+.secondary-button {
+  padding: 14px 25px;
+  border-radius: 9px;
+  border-color: #cbd5e1;
+}
+
+.secondary-button:hover {
+  background: #eff6ff;
+}
+
+/* Preview Card */
+.preview-card {
+  border-radius: 22px;
+  padding: 25px;
+  box-shadow: 0 25px 70px rgba(30, 64, 175, 0.12);
+  border: 1px solid #e2e8f0;
+}
+
+.preview-header {
+  color: #334155;
+}
+
+.preview-video {
+  background: linear-gradient(135deg, #dbeafe, #eff6ff);
+  border: 1px solid #bfdbfe;
+}
+
+.preview-video h3 {
+  color: #1e293b;
+}
+
+.audio-panel {
+  border-radius: 12px;
+  background: #ffffff;
+  transition: transform 0.2s ease;
+}
+
+.audio-panel:hover {
+  transform: translateY(-2px);
+}
+
+.active-label {
+  color: #15803d;
+  background: #dcfce7;
+}
+
+/* Features Section */
+.features-section {
+  background: #ffffff;
+  padding: 90px 7%;
+}
+
+.section-heading h2 {
+  color: #14213d;
+  font-weight: 800;
+  letter-spacing: -1px;
+}
+
+.section-heading > p {
+  color: #64748b;
+}
+
+.feature-card {
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  padding: 28px;
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.feature-card:hover {
+  transform: translateY(-6px);
+  box-shadow: 0 15px 35px rgba(15, 23, 42, 0.08);
+  border-color: #bfdbfe;
+}
+
+.feature-card h3 {
+  color: #1e293b;
+}
+
+.feature-card p {
+  color: #64748b;
+  line-height: 1.8;
+}
+
+/* Footer */
+footer {
+  background: #f8fafc;
+  color: #64748b;
+}
+
+/* Responsive Homepage */
+@media (max-width: 900px) {
+  .hero {
+    padding: 65px 6%;
+    gap: 40px;
+  }
+
+  .preview-card {
+    max-width: 600px;
+    width: 100%;
+    margin: 0 auto;
+  }
+}
+
+@media (max-width: 600px) {
+  .navbar {
+    padding: 16px 5%;
+    flex-wrap: wrap;
+    gap: 15px;
+  }
+
+  .logo {
+    font-size: 21px;
+  }
+
+  .nav-links {
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .hero {
+    padding: 50px 6%;
+  }
+
+  .hero h1 {
+    letter-spacing: -1.5px;
+  }
+
+  .hero-buttons {
+    gap: 12px;
+  }
+
+  .features-section {
+    padding: 60px 6%;
+  }
+}
+
+
+/* ClearWave AI Navbar Button Color Fix */
+.nav-links .nav-button {
+  background: #2563eb !important;
+  color: #ffffff !important;
+}
+
+.nav-links .nav-button:hover {
+  background: #1d4ed8 !important;
+}
