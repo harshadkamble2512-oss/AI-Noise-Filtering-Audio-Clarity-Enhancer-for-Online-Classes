@@ -1,5 +1,7 @@
+
 import { Link, useNavigate } from "react-router-dom";
 import { useState } from "react";
+import { AudioWaveform } from "lucide-react";
 import api from "../services/api";
 import { GoogleLogin } from "@react-oauth/google";
 
@@ -40,11 +42,11 @@ function Register() {
       );
 
       sessionStorage.setItem(
-  "registrationSuccess",
-  "Account Created Successfully! Welcome to AI Classroom."
-);
+        "registrationSuccess",
+        "Account Created Successfully! Welcome to ClearWave AI."
+      );
 
-navigate("/dashboard");
+      navigate("/dashboard");
     } catch (error) {
       setError(
         error.response?.data?.message ||
@@ -55,7 +57,7 @@ navigate("/dashboard");
     }
   }
 
-    async function handleGoogleSuccess(response) {
+  async function handleGoogleSuccess(response) {
     setError("");
 
     try {
@@ -71,7 +73,7 @@ navigate("/dashboard");
 
       sessionStorage.setItem(
         "registrationSuccess",
-        "Account Created Successfully! Welcome to AI Classroom."
+        "Account Created Successfully! Welcome to ClearWave AI."
       );
 
       navigate("/dashboard");
@@ -87,12 +89,15 @@ navigate("/dashboard");
     <div className="auth-page">
       <div className="auth-card">
         <Link to="/" className="logo">
-          AI Classroom
+          <AudioWaveform size={28} />
+          <span>ClearWave AI</span>
         </Link>
 
         <h1>Create Account</h1>
 
-        <p>Join your AI-powered online classroom.</p>
+        <p>
+          Join ClearWave AI for a clearer online learning experience.
+        </p>
 
         <form onSubmit={handleSubmit}>
           <label>Full Name</label>
@@ -139,7 +144,9 @@ navigate("/dashboard");
             <option value="teacher">Teacher</option>
           </select>
 
-          {error && <p className="error-message">{error}</p>}
+          {error && (
+            <p className="error-message">{error}</p>
+          )}
 
           <button
             type="submit"
@@ -150,7 +157,7 @@ navigate("/dashboard");
           </button>
         </form>
 
-                <div className="google-login-section">
+        <div className="google-login-section">
           <p>OR</p>
 
           <GoogleLogin
@@ -162,7 +169,8 @@ navigate("/dashboard");
         </div>
 
         <p className="auth-footer">
-          Already registered? <Link to="/login">Login</Link>
+          Already registered?{" "}
+          <Link to="/login">Login</Link>
         </p>
       </div>
     </div>
