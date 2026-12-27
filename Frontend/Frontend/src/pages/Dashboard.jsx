@@ -6,6 +6,7 @@ import {
   Plus,
   LogIn,
   Copy,
+  Check,
   BookOpen,
   Users,
   Clock,
@@ -23,6 +24,7 @@ function Dashboard() {
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [copied, setCopied] = useState(false);
 
   const [loginSuccess, setLoginSuccess] = useState(
     sessionStorage.getItem("loginSuccess") || ""
@@ -56,6 +58,17 @@ function Dashboard() {
     return () => clearTimeout(timer);
   }, [registrationSuccess]);
 
+  // Reset copied status
+  useEffect(() => {
+    if (!copied) return;
+
+    const timer = setTimeout(() => {
+      setCopied(false);
+    }, 2000);
+
+    return () => clearTimeout(timer);
+  }, [copied]);
+
   const user = JSON.parse(localStorage.getItem("user") || "{}");
   const isTeacher = user.role === "teacher";
 
@@ -63,13 +76,21 @@ function Dashboard() {
   const handleCreateMeeting = async (e) => {
     e.preventDefault();
 
+    const cleanTitle = meetingTitle.trim();
+
     setError("");
     setMessage("");
+
+    if (!/^[A-Za-z ]+$/.test(cleanTitle)) {
+      setError("Meeting title must contain only English letters and spaces.");
+      return;
+    }
+
     setLoading(true);
 
     try {
       const response = await api.post("/meetings", {
-        title: meetingTitle,
+        title: cleanTitle,
       });
 
       const meeting = response.data.meeting;
@@ -126,8 +147,12 @@ function Dashboard() {
       await navigator.clipboard.writeText(
         createdMeeting.meetingCode
       );
-      setMessage("Meeting code copied!");
+
+      setCopied(true);
+      setError("");
+      setMessage("Meeting code copied successfully!");
     } catch {
+      setCopied(false);
       setError("Unable to copy meeting code.");
     }
   };
@@ -252,7 +277,9 @@ function Dashboard() {
                   placeholder="Enter meeting title"
                   value={meetingTitle}
                   onChange={(e) =>
-                    setMeetingTitle(e.target.value)
+                    setMeetingTitle(
+                      e.target.value.replace(/[^A-Za-z ]/g, "")
+                    )
                   }
                   required
                 />
@@ -278,9 +305,20 @@ function Dashboard() {
                     <button
                       type="button"
                       onClick={copyMeetingCode}
-                      title="Copy meeting code"
+                      title={copied ? "Copied!" : "Copy meeting code"}
+                      disabled={copied}
                     >
-                      <Copy size={18} />
+                      {copied ? (
+                        <>
+                          <Check size={18} />
+                          Copied!
+                        </>
+                      ) : (
+                        <>
+                          <Copy size={18} />
+                          Copy
+                        </>
+                      )}
                     </button>
                   </div>
 
