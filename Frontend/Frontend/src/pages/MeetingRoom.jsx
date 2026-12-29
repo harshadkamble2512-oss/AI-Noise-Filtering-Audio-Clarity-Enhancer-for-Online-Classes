@@ -410,13 +410,15 @@ socket.on("participant-camera-state", ({ socketId, cameraOn }) => {
 });
 socket.on("signal", handleSignal);
 
-    socket.on("meeting-ended", async () => {
-  console.log("Meeting ended by host.");
+   
+socket.on("meeting-ended", async () => {
+  alert("The host has ended the meeting.");
 
   await stopMedia();
 
   navigate("/dashboard");
 });
+
 
 socket.on("receive-message", (message) => {
   setChatMessages((previous) => [...previous, message]);
