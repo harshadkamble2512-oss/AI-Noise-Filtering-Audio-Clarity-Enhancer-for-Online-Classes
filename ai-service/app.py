@@ -257,13 +257,16 @@ async def enhance_audio(file: UploadFile = File(...)):
 # --------------------------------------------------
 
 
+
 @app.websocket("/ws/noise-filter")
 async def noise_filter_websocket(websocket: WebSocket):
 
     await websocket.accept()
 
+    denoiser = None
+    connection_closed = False
+
     try:
-        # Frontend कडून AudioContext sample rate घ्या
         config = await websocket.receive_json()
 
         if config.get("type") != "config":
@@ -276,19 +279,14 @@ async def noise_filter_websocket(websocket: WebSocket):
             await websocket.close(code=1008)
             return
 
-        # प्रत्येक connection साठी वेगळा denoiser
         denoiser = streaming_model.new_stream()
 
         print("Live audio connection started:", sample_rate)
 
         while True:
-
             audio_bytes = await websocket.receive_bytes()
 
-            if not audio_bytes:
-                continue
-
-            if len(audio_bytes) % 4 != 0:
+            if not audio_bytes or len(audio_bytes) % 4 != 0:
                 continue
 
             if len(audio_bytes) > sample_rate * 4:
@@ -309,21 +307,27 @@ async def noise_filter_websocket(websocket: WebSocket):
             )
 
             if enhanced_audio.size > 0:
-
-                await websocket.send_bytes(
-                    enhanced_audio.astype(np.float32).tobytes()
-                )
+                try:
+                    await websocket.send_bytes(
+                        enhanced_audio.astype(np.float32).tobytes()
+                    )
+                except (WebSocketDisconnect, RuntimeError):
+                    connection_closed = True
+                    break
 
     except WebSocketDisconnect:
+        connection_closed = True
         print("Live audio connection disconnected.")
 
     except Exception as error:
         print("WebSocket error:", repr(error))
 
-        try:
-            await websocket.close(code=1011)
-        except Exception:
-            pass
+    finally:
+        if not connection_closed:
+            try:
+                await websocket.close()
+            except RuntimeError:
+                pass
 
 
 
