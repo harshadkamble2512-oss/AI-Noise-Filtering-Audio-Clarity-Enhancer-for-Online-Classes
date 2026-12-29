@@ -180,6 +180,12 @@ useEffect(() => {
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((track) => {
         peer.addTrack(track, streamRef.current);
+        console.log("SENDING TRACK:", {
+  kind: track.kind,
+  enabled: track.enabled,
+  muted: track.muted,
+  readyState: track.readyState,
+});
       });
     }
 
@@ -192,37 +198,63 @@ useEffect(() => {
       }
     };
 
-    peer.ontrack = (event) => {
-      console.log("REMOTE TRACK RECEIVED:", remoteSocketId, event.track.kind);
-      const stream = event.streams[0];
+   peer.ontrack = (event) => {
+  const track = event.track;
 
-      setRemoteStreams((previous) => {
-        const exists = previous.some(
-          (item) => item.socketId === remoteSocketId
-        );
+  console.log("REMOTE TRACK RECEIVED:", {
+    remoteSocketId,
+    kind: track.kind,
+    id: track.id,
+    readyState: track.readyState,
+    muted: track.muted,
+    enabled: track.enabled,
+  });
 
-        if (exists) {
-          return previous.map((item) =>
-            item.socketId === remoteSocketId
-              ? { ...item, stream }
-              : item
-          );
-        }
+  track.onmute = () => {
+    console.warn("REMOTE TRACK MUTED:", remoteSocketId, track.kind);
+  };
 
-       return [
-  ...previous,
-  {
-    socketId: remoteSocketId,
-    stream,
-    name: remoteName || "Participant",
-    userId: remoteUserId,
-    avatar: remoteAvatar || "",
-  },
-];
-      });
-    };
+  track.onunmute = () => {
+    console.log("REMOTE TRACK UNMUTED:", remoteSocketId, track.kind);
+  };
 
+  track.onended = () => {
+    console.error("REMOTE TRACK ENDED:", remoteSocketId, track.kind);
+  };
+
+  const stream = event.streams[0];
+
+  setRemoteStreams((previous) => {
+    const exists = previous.some(
+      (item) => item.socketId === remoteSocketId
+    );
+
+    if (exists) {
+      return previous.map((item) =>
+        item.socketId === remoteSocketId
+          ? { ...item, stream }
+          : item
+      );
+    }
+
+    return [
+      ...previous,
+      {
+        socketId: remoteSocketId,
+        stream,
+        name: remoteName || "Participant",
+        userId: remoteUserId,
+        avatar: remoteAvatar || "",
+      },
+    ];
+  });
+};
     peer.onconnectionstatechange = () => {
+      console.log("PEER CONNECTION:", {
+  state: peer.connectionState,
+  iceState: peer.iceConnectionState,
+  signalingState: peer.signalingState,
+});
       if (
         peer.connectionState === "failed" ||
         peer.connectionState === "closed"
@@ -539,19 +571,31 @@ const sendChatMessage = () => {
   setChatInput("");
 };
 
-  const toggleMic = () => {
-    const tracks = cameraStreamRef.current?.getAudioTracks();
+  
+const toggleMic = () => {
+  const originalAudioTrack =
+    cameraStreamRef.current?.getAudioTracks()[0];
 
-    if (!tracks?.length) return;
+  const outgoingAudioTrack =
+    streamRef.current?.getAudioTracks()[0];
 
-    const next = !micOn;
+  if (!originalAudioTrack || !outgoingAudioTrack) {
+    setMediaError("Microphone track is unavailable.");
+    return;
+  }
 
-    tracks.forEach((track) => {
-      track.enabled = next;
-    });
+  const next = !micOn;
 
-    setMicOn(next);
-  };
+  // Control original microphone
+  originalAudioTrack.enabled = next;
+
+  // Control AI-filtered outgoing audio
+  outgoingAudioTrack.enabled = next;
+
+  setMicOn(next);
+  setMediaError("");
+};
+
 
   const toggleAiFilter = () => {
     if (!noiseFilterRef.current) {

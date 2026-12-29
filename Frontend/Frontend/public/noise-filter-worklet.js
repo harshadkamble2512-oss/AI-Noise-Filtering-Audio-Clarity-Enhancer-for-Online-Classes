@@ -5,7 +5,6 @@ class NoiseFilterProcessor extends AudioWorkletProcessor {
 
         this.enabled = true;
 
-        // Approximately 10 ms audio chunks
         this.chunkSize = Math.max(
             128,
             Math.round(sampleRate * 0.01)
@@ -14,7 +13,6 @@ class NoiseFilterProcessor extends AudioWorkletProcessor {
         this.inputBuffer = new Float32Array(this.chunkSize);
         this.inputOffset = 0;
 
-        // Enhanced audio playback queue
         this.queue = [];
         this.queueOffset = 0;
         this.queuedSamples = 0;
@@ -22,18 +20,21 @@ class NoiseFilterProcessor extends AudioWorkletProcessor {
         this.playing = false;
         this.maxQueueSamples = sampleRate * 2;
 
+        // Track enhanced audio availability
+        this.lastEnhancedTime = 0;
+        this.fallbackDelay = Math.round(sampleRate * 0.15);
+
         this.port.onmessage = (event) => {
             const data = event.data;
 
             if (data.type === "set-enabled") {
                 this.enabled = data.enabled;
 
-                if (!this.enabled) {
-                    this.queue = [];
-                    this.queueOffset = 0;
-                    this.queuedSamples = 0;
-                    this.playing = false;
-                }
+                this.queue = [];
+                this.queueOffset = 0;
+                this.queuedSamples = 0;
+                this.playing = false;
+                this.lastEnhancedTime = 0;
             }
 
             if (data.type === "enhanced") {
@@ -43,7 +44,8 @@ class NoiseFilterProcessor extends AudioWorkletProcessor {
                     this.queue.push(audio);
                     this.queuedSamples += audio.length;
 
-                    // Prevent excessive playback delay
+                    this.lastEnhancedTime = currentFrame;
+
                     while (
                         this.queuedSamples > this.maxQueueSamples &&
                         this.queue.length > 0
@@ -54,7 +56,6 @@ class NoiseFilterProcessor extends AudioWorkletProcessor {
                         this.queueOffset = 0;
                     }
 
-                    // Start after a small pre-buffer
                     if (this.queuedSamples >= 1024) {
                         this.playing = true;
                     }
@@ -71,18 +72,18 @@ class NoiseFilterProcessor extends AudioWorkletProcessor {
             return true;
         }
 
-        const inputChannel = input && input.length > 0
-            ? input[0]
-            : null;
+        const inputChannel =
+            input && input.length > 0 ? input[0] : null;
 
         const outputLength = output[0].length;
 
-        // AI filter OFF: pass original microphone audio
+        // AI Filter OFF: original microphone audio
         if (!this.enabled) {
             for (let channel = 0; channel < output.length; channel++) {
-                const source = input && input[channel]
-                    ? input[channel]
-                    : inputChannel;
+                const source =
+                    input && input[channel]
+                        ? input[channel]
+                        : inputChannel;
 
                 if (source) {
                     output[channel].set(source);
@@ -94,7 +95,7 @@ class NoiseFilterProcessor extends AudioWorkletProcessor {
             return true;
         }
 
-        // Send microphone audio to Python in small chunks
+        // Send microphone chunks to Python
         if (inputChannel) {
             let offset = 0;
 
@@ -131,12 +132,11 @@ class NoiseFilterProcessor extends AudioWorkletProcessor {
             }
         }
 
-        // Play enhanced audio returned by Python
         const rendered = new Float32Array(outputLength);
+        let written = 0;
 
+        // Play enhanced audio when available
         if (this.playing) {
-            let written = 0;
-
             while (
                 written < outputLength &&
                 this.queue.length > 0
@@ -170,8 +170,28 @@ class NoiseFilterProcessor extends AudioWorkletProcessor {
             }
 
             if (written < outputLength) {
-                // Wait for more enhanced audio
                 this.playing = false;
+            }
+        }
+
+        // Fallback to original microphone if AI audio is delayed
+        if (
+            written < outputLength &&
+            inputChannel
+        ) {
+            const aiResponseAge =
+                currentFrame - this.lastEnhancedTime;
+
+            if (
+                this.lastEnhancedTime === 0 ||
+                aiResponseAge > this.fallbackDelay
+            ) {
+                const remaining = outputLength - written;
+
+                rendered.set(
+                    inputChannel.subarray(written, written + remaining),
+                    written
+                );
             }
         }
 
