@@ -47,7 +47,7 @@ function Home() {
           <div className="preview-card">
             <div className="preview-header">
               <span>● LIVE SESSION</span>
-              <span>ClearWave AI</span>
+              <span>ClassClarity AI</span>
             </div>
 
             <div className="preview-video">
@@ -120,7 +120,7 @@ function Home() {
 
       <footer>
         <p>
-          © 2026 ClearWave AI | Clear Sound. Smarter Learning.
+          © 2026 ClassClarity AI | Clear Sound. Smarter Learning.
         </p>
       </footer>
     </>

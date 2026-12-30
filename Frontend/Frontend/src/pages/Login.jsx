@@ -1,7 +1,6 @@
 
 import { Link, useNavigate } from "react-router-dom";
 import { useState } from "react";
-import { AudioWaveform } from "lucide-react";
 import api from "../services/api";
 import { GoogleLogin } from "@react-oauth/google";
 
@@ -42,7 +41,7 @@ function Login() {
 
       sessionStorage.setItem(
         "loginSuccess",
-        "Login Successfully! Welcome to ClearWave AI."
+        "Login Successfully! Welcome to ClassClarity AI."
       );
 
       navigate("/dashboard");
@@ -73,7 +72,7 @@ function Login() {
 
       sessionStorage.setItem(
         "loginSuccess",
-        "Login Successfully! Welcome to ClearWave AI."
+        "Login Successfully! Welcome to ClassClarity AI."
       );
 
       navigate("/dashboard");
@@ -88,10 +87,14 @@ function Login() {
   return (
     <div className="auth-page">
       <div className="auth-card">
-        <Link to="/" className="logo">
-          <AudioWaveform size={28} />
-          <span>ClearWave AI</span>
-        </Link>
+       <Link to="/" className="logo">
+  <img
+    src="/classclarity-logo.svg"
+    alt="ClassClarity AI"
+    className="logo-image"
+  />
+  <span>ClassClarity AI</span>
+</Link>
 
         <h1>Welcome Back</h1>
 

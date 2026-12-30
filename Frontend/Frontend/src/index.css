@@ -48,7 +48,7 @@ button:disabled {
 }
 
 .logo {
-  color: #5145e5;
+  color: #2563eb;
   font-size: 23px;
   font-weight: 800;
 }
@@ -76,19 +76,19 @@ button:disabled {
 
 .nav-button,
 .primary-button {
-  background: #5145e5;
+  background: #2563eb;
   color: white;
 }
 
 .nav-button:hover,
 .primary-button:hover {
-  background: #3e33c7;
+  background: #1d4ed8;
 }
 
 .secondary-button {
   background: white;
-  color: #5145e5;
-  border: 1px solid #dfe3f5;
+  color: #2563eb;
+  border: 1px solid #bfdbfe;
 }
 
 .danger-button {
@@ -111,8 +111,8 @@ button:disabled {
 
 .badge {
   display: inline-block;
-  background: #e9e7ff;
-  color: #5145e5;
+  background: #dbeafe;
+  color: #2563eb;
   padding: 9px 13px;
   border-radius: 30px;
   font-size: 12px;
@@ -128,7 +128,7 @@ button:disabled {
 }
 
 .hero h1 span {
-  color: #5145e5;
+  color: #2563eb;
 }
 
 .hero-content > p,
@@ -191,7 +191,7 @@ button:disabled {
   width: 70px;
   height: 70px;
   border-radius: 50%;
-  background: #e4e0ff;
+  background: #dbeafe;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -329,7 +329,7 @@ footer {
 .dashboard-card input {
   width: 100%;
   padding: 13px;
-  border: 1px solid #dfe3ec;
+  border: 1px solid #dbeafe;
   border-radius: 9px;
   outline: none;
 }
@@ -337,7 +337,7 @@ footer {
 .auth-card input:focus,
 .auth-card select:focus,
 .dashboard-card input:focus {
-  border-color: #5145e5;
+  border-color: #2563eb;
 }
 
 .auth-card form button {
@@ -351,7 +351,7 @@ footer {
 }
 
 .auth-footer a {
-  color: #5145e5;
+  color: #2563eb;
   font-weight: 700;
 }
 
@@ -1409,33 +1409,59 @@ footer {
 }
 
 
+
 /* =========================
-   CLEARWAVE AI - HOMEPAGE
+   ClassClarity AI - HOMEPAGE
 ========================= */
 
 /* Navbar Branding */
 .navbar {
-  padding: 18px 7%;
+  min-height: 76px;
+  padding: 14px 7%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 24px;
+  background: #ffffff;
+  border-bottom: 1px solid #e9edf5;
   box-shadow: 0 4px 20px rgba(15, 23, 42, 0.04);
 }
 
 .logo {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 10px;
-  color: #2563eb;
+  flex-shrink: 0;
+  color: #2563eb !important;
+  text-decoration: none;
   font-size: 25px;
   font-weight: 800;
   letter-spacing: -0.8px;
+  line-height: 1;
 }
 
-.logo svg {
-  color: #2563eb;
+.logo-image {
+  display: block;
+  width: 46px;
+  height: 46px;
+  flex: 0 0 46px;
+  object-fit: contain;
 }
 
-/* Navigation Links */
+.logo span {
+  color: #2563eb !important;
+  white-space: nowrap;
+}
+
+.nav-links {
+  display: flex;
+  align-items: center;
+  gap: 26px;
+  font-weight: 600;
+}
+
 .nav-links a {
-  transition: color 0.2s ease;
+  transition: color 0.2s ease, background-color 0.2s ease;
 }
 
 .nav-links a:hover {
@@ -1443,9 +1469,18 @@ footer {
 }
 
 .nav-links .nav-button {
-  color: white;
-  border-radius: 9px;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
   padding: 12px 22px;
+  border-radius: 9px;
+  background: #2563eb !important;
+  color: #ffffff !important;
+}
+
+.nav-links .nav-button:hover {
+  background: #1d4ed8 !important;
+  color: #ffffff !important;
 }
 
 /* Hero Section */
@@ -1498,6 +1533,7 @@ footer {
   padding: 14px 25px;
   border-radius: 9px;
   border-color: #cbd5e1;
+  color: #2563eb;
 }
 
 .secondary-button:hover {
@@ -1584,7 +1620,7 @@ footer {
   color: #64748b;
 }
 
-/* Responsive Homepage */
+/* Responsive Homepage and Navbar */
 @media (max-width: 900px) {
   .hero {
     padding: 65px 6%;
@@ -1600,18 +1636,31 @@ footer {
 
 @media (max-width: 600px) {
   .navbar {
-    padding: 16px 5%;
+    padding: 14px 5%;
     flex-wrap: wrap;
-    gap: 15px;
+    gap: 14px;
   }
 
   .logo {
     font-size: 21px;
   }
 
+  .logo-image {
+    width: 40px;
+    height: 40px;
+    flex-basis: 40px;
+  }
+
   .nav-links {
-    gap: 12px;
+    width: 100%;
+    justify-content: space-between;
+    gap: 10px;
     flex-wrap: wrap;
+    font-size: 13px;
+  }
+
+  .nav-links .nav-button {
+    padding: 10px 14px;
   }
 
   .hero {
@@ -1631,13 +1680,62 @@ footer {
   }
 }
 
+@media (max-width: 360px) {
+  .logo {
+    font-size: 19px;
+  }
 
-/* ClearWave AI Navbar Button Color Fix */
-.nav-links .nav-button {
-  background: #2563eb !important;
-  color: #ffffff !important;
+  .logo-image {
+    width: 36px;
+    height: 36px;
+    flex-basis: 36px;
+  }
+
+  .nav-links {
+    font-size: 12px;
+  }
+
+  .nav-links .nav-button {
+    padding: 9px 11px;
+  }
 }
 
-.nav-links .nav-button:hover {
-  background: #1d4ed8 !important;
+
+/* ClassClarity AI Dashboard Branding */
+
+.dashboard-brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.dashboard-logo {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.dashboard-brand h2 {
+  color: #ffffff;
+  margin: 0;
+  font-size: 23px;
+  font-weight: 800;
+}
+
+.dashboard-brand p {
+  color: #bfdbfe;
+  margin: 5px 0 0;
+  font-size: 13px;
+}
+
+@media (max-width: 500px) {
+  .dashboard-logo {
+    width: 40px;
+    height: 40px;
+  }
+
+  .dashboard-brand h2 {
+    font-size: 19px;
+  }
 }
