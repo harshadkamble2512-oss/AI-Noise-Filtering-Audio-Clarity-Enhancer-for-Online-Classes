@@ -36,7 +36,7 @@ app.use(express.json({ limit: "10kb" }));
 app.get("/", (req, res) => {
   res.json({
     success: true,
-    message: "ClearWave AI API is running",
+    message: "ClassClarity AI API is running",
   });
 });
 
