@@ -2,7 +2,6 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-  AudioWaveform,
   Plus,
   LogIn,
   Copy,
@@ -168,12 +167,14 @@ function Dashboard() {
     <div className="dashboard-page">
       <header className="dashboard-header">
         <div className="dashboard-brand">
-          <div className="brand-icon">
-            <AudioWaveform size={25} />
-          </div>
+         <img
+  src="/classclarity-logo.svg"
+  alt="ClassClarity AI"
+  className="dashboard-logo"
+/>
 
           <div>
-            <h2>ClearWave AI</h2>
+            <h2>ClassClarity AI</h2>
             <p>Clear Sound. Smarter Learning.</p>
           </div>
         </div>
@@ -372,7 +373,7 @@ function Dashboard() {
 
         <footer className="dashboard-footer">
           <p>
-            ClearWave AI © 2026 | Clear Sound. Smarter Learning.
+            ClassClarity AI © 2026 | Clear Sound. Smarter Learning.
           </p>
         </footer>
       </main>

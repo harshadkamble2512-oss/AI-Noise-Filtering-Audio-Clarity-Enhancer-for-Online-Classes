@@ -1,7 +1,6 @@
 
 import { Link, useNavigate } from "react-router-dom";
 import { useState } from "react";
-import { AudioWaveform } from "lucide-react";
 import api from "../services/api";
 import { GoogleLogin } from "@react-oauth/google";
 
@@ -43,7 +42,7 @@ function Register() {
 
       sessionStorage.setItem(
         "registrationSuccess",
-        "Account Created Successfully! Welcome to ClearWave AI."
+        "Account Created Successfully! Welcome to ClassClarity AI."
       );
 
       navigate("/dashboard");
@@ -73,7 +72,7 @@ function Register() {
 
       sessionStorage.setItem(
         "registrationSuccess",
-        "Account Created Successfully! Welcome to ClearWave AI."
+        "Account Created Successfully! Welcome to ClassClarity AI."
       );
 
       navigate("/dashboard");
@@ -89,14 +88,18 @@ function Register() {
     <div className="auth-page">
       <div className="auth-card">
         <Link to="/" className="logo">
-          <AudioWaveform size={28} />
-          <span>ClearWave AI</span>
-        </Link>
+  <img
+    src="/classclarity-logo.svg"
+    alt="ClassClarity AI"
+    className="logo-image"
+  />
+  <span>ClassClarity AI</span>
+</Link>
 
         <h1>Create Account</h1>
 
         <p>
-          Join ClearWave AI for a clearer online learning experience.
+          Join ClassClarity AI for a clearer online learning experience.
         </p>
 
         <form onSubmit={handleSubmit}>

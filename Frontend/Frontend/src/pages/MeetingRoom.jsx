@@ -791,7 +791,7 @@ const formatDuration = (seconds) => {
           <Video size={28} />
 
           <div>
-            <h2>ClearWave AI</h2>
+            <h2>ClassClarity AI</h2>
             <p>{meeting.title}</p>
             <small>Meeting ID: {meeting.meetingCode}</small>
           </div>
